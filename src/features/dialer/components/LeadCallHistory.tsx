@@ -82,7 +82,7 @@ export const LeadCallHistory: React.FC<LeadCallHistoryProps> = ({ leadId }) => {
 
               <div className="flex justify-between text-gray-400 text-[11px]">
                 <span>{new Date(call.createdAt).toLocaleString()}</span>
-                <span>Duration: {call.provider === "dialixa" ? "Unavailable" : formatDuration(call.duration)}</span>
+                <span>Duration: {(call.provider === "dialixa" || call.provider === "9ance") ? "Unavailable" : formatDuration(call.duration)}</span>
               </div>
 
               {call.recordingUrl && (
