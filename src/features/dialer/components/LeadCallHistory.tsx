@@ -1,3 +1,4 @@
+import { maskPhoneNumber } from "@/utils/maskPhoneNumber";
 // src/features/dialer/components/LeadCallHistory.tsx
 import React from "react";
 import { useLeadCallHistory } from "../hooks/useCallHistory";
@@ -75,14 +76,14 @@ export const LeadCallHistory: React.FC<LeadCallHistoryProps> = ({ leadId }) => {
             <div key={call._id} className="py-3 text-xs space-y-1.5">
               <div className="flex justify-between items-center">
                 <span className="font-medium text-gray-700">
-                  {call.caller?.name || "Agent"} ➔ {call.toNumber}
+                  {call.caller?.name || "Agent"} ➔ {maskPhoneNumber(call.toNumber) || "Unknown"}
                 </span>
                 {getStatusBadge(call.callStatus === "requested" ? "Request sent" : call.callStatus === "unknown" ? "Outcome unknown" : call.callStatus === "requesting" ? "Request pending" : call.callStatus)}
               </div>
 
               <div className="flex justify-between text-gray-400 text-[11px]">
                 <span>{new Date(call.createdAt).toLocaleString()}</span>
-                <span>Duration: {call.provider === "dialixa" ? "Unavailable" : formatDuration(call.duration)}</span>
+                <span>Duration: {(call.provider === "dialixa" || call.provider === "9ance") ? "Unavailable" : formatDuration(call.duration)}</span>
               </div>
 
               {call.recordingUrl && (
