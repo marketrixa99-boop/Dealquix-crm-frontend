@@ -1,3 +1,4 @@
+import { maskPhoneNumber } from "@/utils/maskPhoneNumber";
 import { useMemo, useState, useRef, useEffect } from "react";
 import { Link } from "react-router";
 import { Can } from "@/components/Auth/Can";
@@ -204,7 +205,7 @@ const RevenuePage = () => {
 
     const handleSelectLead = (lead: LeadItem) => {
         setSelectedLeadId(lead._id);
-        setSearchQuery(`${lead.name}${lead.phone ? ` (${lead.phone})` : ""}`);
+        setSearchQuery(`${lead.name}${lead.phone ? ` (${maskPhoneNumber(lead.phone)})` : ""}`);
         setIsLeadDropdownOpen(false);
     };
 
@@ -476,7 +477,7 @@ const RevenuePage = () => {
                                         >
                                             <div className="font-semibold">{lead.name}</div>
                                             <div className="text-[10px] text-on-surface-variant">
-                                                {[lead.phone, lead.email].filter(Boolean).join(" • ")}
+                                                {[maskPhoneNumber(lead.phone), lead.email].filter(Boolean).join(" • ")}
                                             </div>
                                         </button>
                                     ))

@@ -1,3 +1,4 @@
+import { maskPhoneNumber } from "@/utils/maskPhoneNumber";
 import { useEffect, useMemo, useState } from "react";
 import {
   leadQueryKeys,
@@ -694,7 +695,7 @@ const LeadListPage = () => {
                           </button>
 
                           <p className="text-on-surface-variant/80 font-medium">
-                            {lead?.phoneCountryCode} {lead.phone}
+                            {maskPhoneNumber(lead.phone) || "—"}
                           </p>
 
                           {lead.email && (

@@ -1,3 +1,4 @@
+import { maskPhoneNumber } from "@/utils/maskPhoneNumber";
 import { useMemo, useState } from "react";
 import { Link } from "react-router";
 import { useBranchesQuery } from "@/features/branches";
@@ -610,7 +611,7 @@ const HeadDashboardPage = () => {
                           {lead.name}
                         </p>
                         <p className="text-[11px] text-slate-500 mt-0.5">
-                          {branchName} · {lead.phone}
+                          {branchName} · {maskPhoneNumber(lead.phone)}
                         </p>
                       </div>
 

@@ -1,3 +1,4 @@
+import { maskPhoneNumber } from "@/utils/maskPhoneNumber";
 import type {
   CallLogEntry,
   GetCallLogsQueryParams,
@@ -553,7 +554,7 @@ const CallHistoryPage: React.FC = () => {
                             From
                           </span>
                           <span className="font-semibold text-on-surface">
-                            {log.fromNumber || "N/A"}
+                            {maskPhoneNumber(log.fromNumber) || "N/A"}
                           </span>
                         </div>
                         <div className="flex items-center gap-1.5">
@@ -561,7 +562,7 @@ const CallHistoryPage: React.FC = () => {
                             To
                           </span>
                           <span className="font-semibold text-on-surface">
-                            {log.toNumber || "N/A"}
+                            {maskPhoneNumber(log.toNumber) || "N/A"}
                           </span>
                         </div>
                       </div>

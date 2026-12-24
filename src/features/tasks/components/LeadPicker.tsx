@@ -1,3 +1,4 @@
+import { maskPhoneNumber } from "@/utils/maskPhoneNumber";
 import { useState } from "react";
 import { useLeads } from "@/features/leads";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
@@ -53,7 +54,7 @@ const LeadPicker = ({ branchId, selectedLeads, onAdd, onRemove, disabled }: Lead
               <span className="min-w-0">
                 <span className="block truncate text-xs font-bold text-on-surface">{lead.name}</span>
                 <span className="block truncate text-[10px] text-on-surface-variant/70">
-                  {lead.phoneCountryCode ?? ""} {lead.phone} &middot; {lead.status}
+                  {maskPhoneNumber(lead.phone)} &middot; {lead.status}
                 </span>
               </span>
               <button
@@ -116,7 +117,7 @@ const LeadPicker = ({ branchId, selectedLeads, onAdd, onRemove, disabled }: Lead
                 <span className="min-w-0">
                   <span className="block truncate font-semibold text-on-surface">{lead.name}</span>
                   <span className="block truncate text-[10px] text-on-surface-variant/70">
-                    {lead.phoneCountryCode} {lead.phone} &middot; {lead.status}
+                    {maskPhoneNumber(lead.phone)} &middot; {lead.status}
                   </span>
                 </span>
               </button>

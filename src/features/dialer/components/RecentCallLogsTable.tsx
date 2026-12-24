@@ -1,3 +1,4 @@
+import { maskPhoneNumber } from "@/utils/maskPhoneNumber";
 // src/features/dialer/components/RecentCallLogsTable.tsx
 import { useNavigate } from "react-router";
 import { useCallLogs } from "../hooks/useCallHistory";
@@ -113,10 +114,10 @@ export const RecentCallLogsTable = ({
                 >
                   <td className="py-3 px-3 font-medium text-on-surface">
                     <div>
-                      {log.lead?.name || log.toNumber}
+                      {log.lead?.name || maskPhoneNumber(log.toNumber) || "Unknown"}
                       {log.lead?.name && (
                         <div className="text-[10px] text-on-surface-variant">
-                          {log.toNumber}
+                          {maskPhoneNumber(log.toNumber)}
                         </div>
                       )}
                     </div>
