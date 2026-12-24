@@ -3,7 +3,7 @@ import { apiClient } from "./apiClient";
 import type { ApiEnvelope } from "./apiEnvelope";
 
 export interface DialixaSession {
-  provider: "dialixa";
+  provider: "dialixa" | "indiavoice";
   configured: boolean;
   enabled: boolean;
   extension: string | null;
@@ -22,7 +22,7 @@ export interface DialixaCallResult {
 }
 export function dialixaError(error: unknown) {
   return axios.isAxiosError<{ message?: string }>(error)
-    ? error.response?.data?.message || "Could not reach the CRM. Check your connection and your Dialixa softphone before trying again."
+    ? error.response?.data?.message || "Could not reach the CRM. Check your connection and your agent phone before trying again."
     : error instanceof Error ? error.message : "Unable to complete this request.";
 }
 

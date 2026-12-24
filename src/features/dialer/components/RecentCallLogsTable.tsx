@@ -134,7 +134,7 @@ export const RecentCallLogsTable = ({
                     </span>
                   </td>
                   <td className="py-3 px-3 font-mono">
-                    {log.provider === "dialixa" ? "Unavailable" : formatDuration(log.duration)}
+                    {(log.provider === "dialixa" || log.provider === "indiavoice") ? "Unavailable" : formatDuration(log.duration)}
                   </td>
                   <td className="py-3 px-3 text-on-surface-variant">
                     {new Date(log.createdAt).toLocaleTimeString([], {
@@ -154,7 +154,7 @@ export const RecentCallLogsTable = ({
                         className="h-8 w-48 rounded"
                       />
                     ) : (
-                      <span className="text-gray-400">{log.provider === "dialixa" ? "Unavailable" : "No Recording"}</span>
+                      <span className="text-gray-400">{(log.provider === "dialixa" || log.provider === "indiavoice") ? "Unavailable" : "No Recording"}</span>
                     )}
                   </td>
 
