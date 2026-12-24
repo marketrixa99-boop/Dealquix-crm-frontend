@@ -9,6 +9,8 @@ interface CallStoreState {
     durationSec: number;
     toNumber: string;
     callRef: any | null;
+    browserPhone: { ownerId: string; ready: boolean; busy: boolean } | null;
+    setBrowserPhone: (phone: CallStoreState["browserPhone"]) => void;
     activeLead: Lead | null; // <-- Added here
 
     setCallState: (state: CallState) => void;
@@ -25,6 +27,8 @@ export const useCallStore = create<CallStoreState>((set) => ({
     durationSec: 0,
     toNumber: "",
     callRef: null,
+    browserPhone: null,
+    setBrowserPhone: (browserPhone) => set({ browserPhone }),
     activeLead: null, // <-- Default
 
     setCallState: (callState) => set({ callState }),

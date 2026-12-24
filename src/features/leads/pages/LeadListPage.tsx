@@ -21,6 +21,7 @@ import {
 import { useBranchesQuery } from "@/features/branches";
 import { useEmployeesQuery } from "@/features/employees";
 import { useAuthStore } from "@/store/auth.store";
+import { useCallStore } from "@/store/call.store";
 import { ROLES } from "@/types/auth";
 import { Can } from "@/components/Auth/Can";
 import LeadDetailModal from "../components/Leaddetailmodal";
@@ -129,8 +130,15 @@ const LeadListPage = () => {
         retry: false,
       });
       if (session.browserPhone) {
-        navigate(`/dialer?leadId=${encodeURIComponent(lead._id)}`);
-        return;
+        const phone = useCallStore.getState().browserPhone;
+        if (phone?.ownerId !== currentUser?._id || !phone?.ready) {
+          navigate(`/dialer?leadId=${encodeURIComponent(lead._id)}`);
+          return;
+        }
+        if (phone.busy) {
+          toast.error("End the current call before placing another.");
+          return;
+        }
       }
       const result = await dialixaApi.call({
         leadId: lead._id,
