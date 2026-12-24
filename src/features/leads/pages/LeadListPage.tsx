@@ -25,7 +25,7 @@ import { ROLES } from "@/types/auth";
 import { Can } from "@/components/Auth/Can";
 import LeadDetailModal from "../components/Leaddetailmodal";
 import AssignLeadModal from "../components/AssignLeadModal";
-import { useSearchParams } from "react-router";
+import { useNavigate, useSearchParams } from "react-router";
 
 const PAGE_SIZE_OPTIONS = [10, 25, 50, 100];
 
@@ -69,6 +69,7 @@ const STATUS_DOT_CLASSES: Record<LeadStatus, string> = {
 
 const LeadListPage = () => {
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
   // Navigation & Filtering States
   const [searchParams, setSearchParams] = useSearchParams();
   const viewMode = searchParams.get("view");
@@ -127,6 +128,7 @@ const LeadListPage = () => {
       });
       nextCallAt.current = Date.now() + result.cooldownSeconds * 1000;
       toast.success(result.message);
+      navigate(`/dialer?leadId=${encodeURIComponent(lead._id)}`);
     } catch (error) {
       toast.error(dialixaError(error));
     } finally {

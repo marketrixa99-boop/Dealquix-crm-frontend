@@ -579,7 +579,7 @@ const CallHistoryPage: React.FC = () => {
                     </td>
 
                     <td className="py-3.5 px-4 font-mono font-semibold">
-                      {(log.provider === "dialixa" || log.provider === "9ance") ? "Unavailable" : formatDuration(log.duration)}
+                      {log.provider === "dialixa" || (log.provider === "9ance" && !["ended", "missed", "failed", "rejected"].includes(log.callStatus)) ? "Unavailable" : formatDuration(log.duration)}
                     </td>
 
                     <td className="py-3.5 px-4">
