@@ -8,6 +8,7 @@ export interface DialixaSession {
   enabled: boolean;
   extension: string | null;
   canCall: boolean;
+  browserPhone?: boolean;
   cooldownSeconds: number;
 }
 export interface DialixaSettings { enabled: boolean; apiBaseUrl: string; keyConfigured: boolean }
@@ -49,6 +50,9 @@ export const dialixaApi = {
   }>("/dialer/agents", { params: { page, search } })).data,
   saveAgent: async (id: string, input: { extension: string | null; enabled: boolean }) =>
     (await apiClient.patch(`/dialer/agents/${id}`, input)).data,
+  browserPhone: async () => (await apiClient.get<ApiEnvelope<{
+    username: string; password: string; aor: string; websocket: string;
+  }>>("/dialer/browser-phone", { timeout: 10000 })).data.data,
   liveCall: async () => (await apiClient.get<ApiEnvelope<LiveDialerCall | null>>("/dialer/live-call", { timeout: 9000 })).data.data,
   call: async (input: { requestId: string; leadId?: string; number?: string }) =>
     (await apiClient.post<ApiEnvelope<DialixaCallResult>>("/dialer/click-to-call", input, { timeout: 25000 })).data.data,

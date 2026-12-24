@@ -122,6 +122,16 @@ const LeadListPage = () => {
     callInFlight.current = true;
     setCallingLeadId(lead._id);
     try {
+      const session = await queryClient.fetchQuery({
+        queryKey: ["dialixa", "session", currentUser?._id],
+        queryFn: dialixaApi.session,
+        staleTime: 30000,
+        retry: false,
+      });
+      if (session.browserPhone) {
+        navigate(`/dialer?leadId=${encodeURIComponent(lead._id)}`);
+        return;
+      }
       const result = await dialixaApi.call({
         leadId: lead._id,
         requestId: crypto.randomUUID(),

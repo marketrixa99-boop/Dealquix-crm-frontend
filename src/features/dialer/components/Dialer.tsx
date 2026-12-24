@@ -8,6 +8,7 @@ import { useLead } from "@/features/leads/hooks/useLeads";
 import { dialixaApi, dialixaError } from "@/services/dialixaApi";
 import { dialerKeys } from "../hooks/useCallHistory";
 import { ActiveCallPanel, isFinishedCall } from "./ActiveCallPanel";
+import { BrowserPhone } from "./BrowserPhone";
 import { LeadContextCard } from "./LeadContextCard";
 import { RecentCallLogsTable } from "./RecentCallLogsTable";
 
@@ -34,6 +35,8 @@ export const Dialer = () => {
   });
   const [dismissedCallId, setDismissedCallId] = useState<string | null>(null);
   const activeCall = liveCall.data?.id === dismissedCallId ? null : liveCall.data;
+  const [audioReady, setAudioReady] = useState(false);
+  const useBrowserPhone = session.data?.browserPhone === true;
   const [number, setNumber] = useState(params.get("phone") || "");
   const [redialNumberSelected, setRedialNumberSelected] = useState(Boolean(params.get("phone")));
   const [cooldown, setCooldown] = useState(0);
@@ -59,7 +62,7 @@ export const Dialer = () => {
     if (activeCall) setDismissedCallId(activeCall.id);
   };
   const handleCall = async () => {
-    if (inFlight.current || cooldown > 0 || callIsConnected || call.isSuccess || call.isError) return;
+    if (inFlight.current || (useBrowserPhone && !audioReady) || cooldown > 0 || callIsConnected || call.isSuccess || call.isError) return;
     inFlight.current = true;
     setNotice("");
     try {
@@ -77,6 +80,7 @@ export const Dialer = () => {
       <div><h1 className="text-2xl font-bold">{providerName} dialer</h1><p className="mt-1 text-sm text-on-surface-variant">Request a call from your assigned agent extension.</p></div>
       {canManage && !isNineance && <Link to="/dialer/numbers" className="text-sm font-bold text-primary hover:underline">Dialer setup</Link>}
     </div>
+    {useBrowserPhone && <BrowserPhone key={user?._id} onReady={setAudioReady} />}
     {activeCall && <ActiveCallPanel
       key={activeCall.id}
       call={activeCall}
@@ -106,13 +110,13 @@ export const Dialer = () => {
             <span className="material-symbols-outlined text-primary" aria-hidden="true">headset_mic</span>
             <p className="text-sm text-on-surface-variant">Keep your {providerName} agent phone ready.</p>
           </div>
-          <button type="button" onClick={handleCall} disabled={!session.data?.canCall || !number.trim() || (isEmployee && !selectedLead) || !!(leadId && !directLead.data) || callIsConnected || call.isPending || call.isSuccess || call.isError || cooldown > 0} className="flex w-full items-center justify-center gap-2 rounded-xl bg-primary px-5 py-3 text-base font-bold text-on-primary disabled:opacity-50 disabled:cursor-not-allowed"><span className="material-symbols-outlined" aria-hidden="true">call</span>{call.isPending ? "Calling…" : "Call now"}</button>
+          <button type="button" onClick={handleCall} disabled={!session.data?.canCall || (useBrowserPhone && !audioReady) || !number.trim() || (isEmployee && !selectedLead) || !!(leadId && !directLead.data) || callIsConnected || call.isPending || call.isSuccess || call.isError || cooldown > 0} className="flex w-full items-center justify-center gap-2 rounded-xl bg-primary px-5 py-3 text-base font-bold text-on-primary disabled:opacity-50 disabled:cursor-not-allowed"><span className="material-symbols-outlined" aria-hidden="true">call</span>{call.isPending ? "Calling…" : "Call now"}</button>
         </>}
-        {call.isSuccess && !activeCall && <div role="status" className="rounded-xl bg-emerald-500/10 p-4 text-sm text-emerald-800">{call.data.message}</div>}
+        {call.isSuccess && !activeCall && <div role="status" className="rounded-xl bg-emerald-500/10 p-4 text-sm text-emerald-800">{useBrowserPhone ? "Call requested. Answer in CRM when your line rings." : call.data.message}</div>}
         {call.isError && <div role="alert" className="rounded-xl bg-rose-500/10 p-4 text-sm text-rose-700">{dialixaError(call.error)}</div>}
         {(call.isSuccess || call.isError) && <button type="button" disabled={cooldown > 0 || call.isPending || callIsConnected} onClick={startNewRequest} className="text-sm font-semibold text-primary underline disabled:opacity-50">{cooldown > 0 ? `New request available in ${cooldown}s` : call.isError ? "I checked my softphone · start a new request" : "Start a new call request"}</button>}
         {notice && <p role="alert" className="text-sm text-rose-600">{notice}</p>}
-        <p className="border-t border-outline-variant/20 pt-4 text-sm text-on-surface-variant">Call controls stay in {providerName}. Live call status is shown above when available.</p>
+        <p className="border-t border-outline-variant/20 pt-4 text-sm text-on-surface-variant">{useBrowserPhone ? "You can answer, mute and end calls in CRM while the audio line is connected." : `Call controls stay in ${providerName}. Live call status is shown above when available.`}</p>
       </section>
       <div className={call.isPending || cooldown > 0 ? "pointer-events-none opacity-60" : ""} inert={call.isPending || cooldown > 0}>
         <LeadContextCard phoneNumber={number} onSelectLeadPhone={() => { startNewRequest(); }} />
