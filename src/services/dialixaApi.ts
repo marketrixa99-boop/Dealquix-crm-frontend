@@ -20,6 +20,19 @@ export interface DialixaCallResult {
   accepted: boolean; status: "requested"; number: string;
   message: string; cooldownSeconds: number;
 }
+export interface LiveDialerCall {
+  id: string;
+  leadId?: string;
+  lastFour: string;
+  status: "requested" | "started" | "answered" | "ended" | "missed" | "failed" | "rejected";
+  createdAt: string;
+  answeredAt?: string;
+  endedAt?: string;
+  talkSeconds: number;
+  serverTime: string;
+  tracking: "confirmed" | "waiting" | "unavailable";
+}
+
 export function dialixaError(error: unknown) {
   return axios.isAxiosError<{ message?: string }>(error)
     ? error.response?.data?.message || "Could not reach the CRM. Check your connection and your agent phone before trying again."
@@ -36,6 +49,7 @@ export const dialixaApi = {
   }>("/dialer/agents", { params: { page, search } })).data,
   saveAgent: async (id: string, input: { extension: string | null; enabled: boolean }) =>
     (await apiClient.patch(`/dialer/agents/${id}`, input)).data,
+  liveCall: async () => (await apiClient.get<ApiEnvelope<LiveDialerCall | null>>("/dialer/live-call", { timeout: 9000 })).data.data,
   call: async (input: { requestId: string; leadId?: string; number?: string }) =>
     (await apiClient.post<ApiEnvelope<DialixaCallResult>>("/dialer/click-to-call", input, { timeout: 25000 })).data.data,
 };

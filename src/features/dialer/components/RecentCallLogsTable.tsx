@@ -135,7 +135,7 @@ export const RecentCallLogsTable = ({
                     </span>
                   </td>
                   <td className="py-3 px-3 font-mono">
-                    {(log.provider === "dialixa" || log.provider === "9ance") ? "Unavailable" : formatDuration(log.duration)}
+                    {log.provider === "dialixa" || (log.provider === "9ance" && !["ended", "missed", "failed", "rejected"].includes(log.callStatus)) ? "Unavailable" : formatDuration(log.duration)}
                   </td>
                   <td className="py-3 px-3 text-on-surface-variant">
                     {new Date(log.createdAt).toLocaleTimeString([], {

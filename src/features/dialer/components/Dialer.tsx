@@ -7,6 +7,7 @@ import { useCallStore } from "@/store/call.store";
 import { useLead } from "@/features/leads/hooks/useLeads";
 import { dialixaApi, dialixaError } from "@/services/dialixaApi";
 import { dialerKeys } from "../hooks/useCallHistory";
+import { ActiveCallPanel, isFinishedCall } from "./ActiveCallPanel";
 import { LeadContextCard } from "./LeadContextCard";
 import { RecentCallLogsTable } from "./RecentCallLogsTable";
 
@@ -24,6 +25,15 @@ export const Dialer = () => {
   const session = useQuery({ queryKey: ["dialixa", "session", user?._id], queryFn: dialixaApi.session, retry: false });
   const isNineance = session.data?.provider === "9ance";
   const providerName = isNineance ? "9ance" : "Dialixa";
+  const liveCall = useQuery({
+    queryKey: [...dialerKeys.all, "current-call", user?._id],
+    queryFn: dialixaApi.liveCall,
+    enabled: isNineance && !!session.data?.canCall,
+    retry: false,
+    refetchInterval: (query) => query.state.data && isFinishedCall(query.state.data.status) ? false : 4500,
+  });
+  const [dismissedCallId, setDismissedCallId] = useState<string | null>(null);
+  const activeCall = liveCall.data?.id === dismissedCallId ? null : liveCall.data;
   const [number, setNumber] = useState(params.get("phone") || "");
   const [redialNumberSelected, setRedialNumberSelected] = useState(Boolean(params.get("phone")));
   const [cooldown, setCooldown] = useState(0);
@@ -41,13 +51,15 @@ export const Dialer = () => {
     return () => window.clearTimeout(timer);
   }, [cooldown]);
 
+  const callIsConnected = activeCall?.status === "answered" && activeCall.tracking === "confirmed";
   const startNewRequest = () => {
     requestId.current = crypto.randomUUID();
     call.reset();
     setNotice("");
+    if (activeCall) setDismissedCallId(activeCall.id);
   };
   const handleCall = async () => {
-    if (inFlight.current || cooldown > 0 || call.isSuccess || call.isError) return;
+    if (inFlight.current || cooldown > 0 || callIsConnected || call.isSuccess || call.isError) return;
     inFlight.current = true;
     setNotice("");
     try {
@@ -65,6 +77,14 @@ export const Dialer = () => {
       <div><h1 className="text-2xl font-bold">{providerName} dialer</h1><p className="mt-1 text-sm text-on-surface-variant">Request a call from your assigned agent extension.</p></div>
       {canManage && !isNineance && <Link to="/dialer/numbers" className="text-sm font-bold text-primary hover:underline">Dialer setup</Link>}
     </div>
+    {activeCall && <ActiveCallPanel
+      key={activeCall.id}
+      call={activeCall}
+      receivedAt={liveCall.dataUpdatedAt}
+      name={activeCall.leadId === selectedLead?._id ? selectedLead?.name : undefined}
+      onDismiss={() => setDismissedCallId(activeCall.id)}
+      stale={liveCall.isError}
+    />}
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 items-start">
       <section className="rounded-2xl border border-outline-variant/30 bg-surface p-6 space-y-5">
         <h2 className="text-lg font-bold">Click to call</h2>
@@ -86,13 +106,13 @@ export const Dialer = () => {
             <span className="material-symbols-outlined text-primary" aria-hidden="true">headset_mic</span>
             <p className="text-sm text-on-surface-variant">Keep your {providerName} agent phone ready.</p>
           </div>
-          <button type="button" onClick={handleCall} disabled={!session.data?.canCall || !number.trim() || (isEmployee && !selectedLead) || !!(leadId && !directLead.data) || call.isPending || call.isSuccess || call.isError || cooldown > 0} className="flex w-full items-center justify-center gap-2 rounded-xl bg-primary px-5 py-3 text-base font-bold text-on-primary disabled:opacity-50 disabled:cursor-not-allowed"><span className="material-symbols-outlined" aria-hidden="true">call</span>{call.isPending ? "Calling…" : "Call now"}</button>
+          <button type="button" onClick={handleCall} disabled={!session.data?.canCall || !number.trim() || (isEmployee && !selectedLead) || !!(leadId && !directLead.data) || callIsConnected || call.isPending || call.isSuccess || call.isError || cooldown > 0} className="flex w-full items-center justify-center gap-2 rounded-xl bg-primary px-5 py-3 text-base font-bold text-on-primary disabled:opacity-50 disabled:cursor-not-allowed"><span className="material-symbols-outlined" aria-hidden="true">call</span>{call.isPending ? "Calling…" : "Call now"}</button>
         </>}
-        {call.isSuccess && <div role="status" className="rounded-xl bg-emerald-500/10 p-4 text-sm text-emerald-800">{call.data.message}</div>}
+        {call.isSuccess && !activeCall && <div role="status" className="rounded-xl bg-emerald-500/10 p-4 text-sm text-emerald-800">{call.data.message}</div>}
         {call.isError && <div role="alert" className="rounded-xl bg-rose-500/10 p-4 text-sm text-rose-700">{dialixaError(call.error)}</div>}
-        {(call.isSuccess || call.isError) && <button type="button" disabled={cooldown > 0 || call.isPending} onClick={startNewRequest} className="text-sm font-semibold text-primary underline disabled:opacity-50">{cooldown > 0 ? `New request available in ${cooldown}s` : call.isError ? "I checked my softphone · start a new request" : "Start a new call request"}</button>}
+        {(call.isSuccess || call.isError) && <button type="button" disabled={cooldown > 0 || call.isPending || callIsConnected} onClick={startNewRequest} className="text-sm font-semibold text-primary underline disabled:opacity-50">{cooldown > 0 ? `New request available in ${cooldown}s` : call.isError ? "I checked my softphone · start a new request" : "Start a new call request"}</button>}
         {notice && <p role="alert" className="text-sm text-rose-600">{notice}</p>}
-        <p className="border-t border-outline-variant/20 pt-4 text-sm text-on-surface-variant">Call controls stay in {providerName}. The CRM shows whether the call request was sent.</p>
+        <p className="border-t border-outline-variant/20 pt-4 text-sm text-on-surface-variant">Call controls stay in {providerName}. Live call status is shown above when available.</p>
       </section>
       <div className={call.isPending || cooldown > 0 ? "pointer-events-none opacity-60" : ""} inert={call.isPending || cooldown > 0}>
         <LeadContextCard phoneNumber={number} onSelectLeadPhone={() => { startNewRequest(); }} />
