@@ -735,7 +735,7 @@ const LeadListPage = () => {
                               <button
                                 type="button"
                                 aria-label={`Call ${lead.name}`}
-                                title="Call with Dialixa"
+                                title="Call using the CRM dialer"
                                 disabled={callingLeadId !== null}
                                 onClick={() => void callLead(lead)}
                                 className="inline-flex min-h-8 items-center gap-1 rounded-lg bg-primary/10 px-2 text-xs font-semibold text-primary hover:bg-primary/20 disabled:opacity-50"
