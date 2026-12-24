@@ -1,4 +1,8 @@
-import { Outlet } from "react-router";
+import { Outlet, useLocation } from "react-router";
+import { useQuery } from "@tanstack/react-query";
+import { useAuthStore } from "@/store/auth.store";
+import { dialixaApi } from "@/services/dialixaApi";
+import { BrowserPhone } from "@/features/dialer/components/BrowserPhone";
 import TeamChat from "@/features/teamChat/TeamChat";
 import Header from "./components/Header";
 import Sidebar from "./components/Sidebar";
@@ -7,6 +11,16 @@ import { ActiveContestPopup } from "@/features/contests/components/ActiveContest
 import { DailyReportReminder } from "@/features/dailyReports";
 
 const DashboardLayout = () => {
+  const userId = useAuthStore((s) => s.user?._id);
+  const { pathname } = useLocation();
+  const onDialerPage = pathname === "/dialer";
+  const session = useQuery({
+    queryKey: ["dialixa", "session", userId],
+    queryFn: dialixaApi.session,
+    enabled: !!userId && (onDialerPage || pathname === "/leads"),
+    retry: false,
+    staleTime: 30000,
+  });
   const collapsed = useSidebarStore((s) => s.collapsed);
 
   return (
@@ -25,6 +39,9 @@ const DashboardLayout = () => {
         }`}
       >
         <div className="p-lg">
+          {userId && session.data?.browserPhone && session.data.canCall && (
+            <BrowserPhone key={userId} ownerId={userId} onDialerPage={onDialerPage} />
+          )}
           <Outlet />
         </div>
       </main>

@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import type { Web } from "sip.js";
 import { dialixaApi } from "@/services/dialixaApi";
+import { useCallStore } from "@/store/call.store";
 
 type PhoneState = "offline" | "connecting" | "ready" | "incoming" | "answering" | "connected";
 
-export function BrowserPhone({ onReady }: { onReady: (ready: boolean) => void }) {
+export function BrowserPhone({ ownerId, onDialerPage }: { ownerId: string; onDialerPage: boolean }) {
   const [state, setState] = useState<PhoneState>("offline");
   const [notice, setNotice] = useState("");
   const [muted, setMuted] = useState(false);
@@ -13,21 +14,27 @@ export function BrowserPhone({ onReady }: { onReady: (ready: boolean) => void })
   const generation = useRef(0);
   const registrationTimer = useRef<number | undefined>(undefined);
 
+  const onCall = state === "incoming" || state === "answering" || state === "connected";
+  const setBrowserPhone = useCallStore((s) => s.setBrowserPhone);
+
+  useEffect(() => {
+    setBrowserPhone({ ownerId, ready: state === "ready" || onCall, busy: onCall });
+  }, [ownerId, state, onCall, setBrowserPhone]);
+
   useEffect(() => () => {
     generation.current++;
     window.clearTimeout(registrationTimer.current);
     const phone = client.current;
     client.current = null;
     if (phone) void phone.disconnect().catch(() => {});
-    onReady(false);
-  }, [onReady]);
+    if (useCallStore.getState().browserPhone?.ownerId === ownerId) setBrowserPhone(null);
+  }, [ownerId, setBrowserPhone]);
 
   const disconnect = () => {
     generation.current++;
     window.clearTimeout(registrationTimer.current);
     const phone = client.current;
     client.current = null;
-    onReady(false);
     setMuted(false);
     setState("offline");
     if (phone) void phone.disconnect().catch(() => {});
@@ -59,7 +66,6 @@ export function BrowserPhone({ onReady }: { onReady: (ready: boolean) => void })
           onRegistered: () => {
             if (!isCurrent()) return;
             window.clearTimeout(registrationTimer.current);
-            onReady(true);
             setState("ready");
           },
           onUnregistered: () => {
@@ -121,10 +127,9 @@ export function BrowserPhone({ onReady }: { onReady: (ready: boolean) => void })
     setMuted(!muted);
   };
 
-  const onCall = state === "incoming" || state === "answering" || state === "connected";
   const control = "min-h-11 rounded-lg px-3 py-2 text-sm font-semibold";
   return (
-    <section aria-label="In-app audio" className="space-y-3 rounded-xl border border-outline-variant/30 bg-surface-container-low p-4">
+    <section aria-label="In-app audio" className={`space-y-3 rounded-xl border border-outline-variant/30 bg-surface-container-low p-4 ${onDialerPage ? "mb-5" : onCall ? "fixed inset-x-4 bottom-24 z-[70] mx-auto max-w-md shadow-xl" : "hidden"}`}>
       <audio ref={audio} autoPlay aria-label="Remote call audio" />
       <p className="font-semibold">In-app audio</p>
       <p role="status" className="text-sm text-on-surface-variant">
@@ -132,8 +137,8 @@ export function BrowserPhone({ onReady }: { onReady: (ready: boolean) => void })
           : state === "connecting" ? "Connecting to 9ance…"
           : state === "incoming" ? "9ance is ringing your line."
           : state === "answering" ? "Connecting your microphone…"
-          : state === "connected" ? "Audio connected. Keep this screen open during the call."
-          : "Line ready. Place a call below."}
+          : state === "connected" ? "Audio connected in DealQix."
+          : "Line ready. You can call from Leads or the dialer."}
       </p>
       {notice && <p role="alert" className="text-sm text-error">{notice}</p>}
       <div className="flex flex-wrap gap-2">
