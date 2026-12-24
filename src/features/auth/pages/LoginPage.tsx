@@ -173,12 +173,15 @@
 // export default LoginPage;
 
 import { useState, type FormEvent } from "react";
+import { authApi } from "@/services/authApi";
 import { useLogin, useSubmitLateReason } from "@/hooks/useAuth";
 
 const LoginPage = () => {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [showReset, setShowReset] = useState(false);
+  const [resetStatus, setResetStatus] = useState<"idle" | "pending" | "sent" | "error">("idle");
   const [reason, setReason] = useState("");
   const [lockoutData, setLockoutData] = useState<{
     lockoutToken: string;
@@ -207,6 +210,18 @@ const LoginPage = () => {
         },
       },
     );
+  };
+
+  const handleResetRequest = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (resetStatus === "pending") return;
+    setResetStatus("pending");
+    try {
+      await authApi.requestPasswordReset(email.trim());
+      setResetStatus("sent");
+    } catch {
+      setResetStatus("error");
+    }
   };
 
   const handleReasonSubmit = (e: FormEvent) => {
@@ -344,6 +359,42 @@ const LoginPage = () => {
                 </form>
               )}
             </div>
+          ) : showReset ? (
+            <form onSubmit={handleResetRequest} className="space-y-5">
+              <h2 className="text-lg font-bold text-on-surface">Request a password reset</h2>
+              {resetStatus === "sent" ? (
+                <p role="status" className="rounded-xl bg-surface-container p-4 text-sm text-on-surface">
+                  If your account is eligible, a CRM Head will receive your request. Contact your CRM administrator if you need help signing in.
+                </p>
+              ) : (
+                <>
+                  <p className="text-sm text-on-surface-variant">Enter your DealQix email to request a reset from your CRM Head.</p>
+                  <label className="block space-y-2 text-sm font-medium text-on-surface">
+                    Email address
+                    <input
+                      type="email"
+                      autoComplete="email"
+                      maxLength={254}
+                      value={email}
+                      onChange={(event) => setEmail(event.target.value)}
+                      disabled={resetStatus === "pending"}
+                      required
+                      className="block w-full rounded-xl border border-outline/30 bg-surface-container-lowest px-4 py-3 outline-none focus:border-primary"
+                    />
+                  </label>
+                  {resetStatus === "error" && (
+                    <p role="alert" className="text-sm text-error">Could not submit the request. Try again later or contact your CRM administrator.</p>
+                  )}
+                  <button type="submit" disabled={resetStatus === "pending"} className="w-full rounded-xl bg-primary px-4 py-3.5 font-semibold text-on-primary disabled:opacity-60">
+                    {resetStatus === "pending" ? "Sending request…" : "Send reset request"}
+                  </button>
+                </>
+              )}
+              <button type="button" disabled={resetStatus === "pending"} onClick={() => {
+                setShowReset(false);
+                setResetStatus("idle");
+              }} className="text-sm font-semibold text-primary hover:underline">Back to sign in</button>
+            </form>
           ) : (
             /* STANDARD LOGIN FORM */
             <form onSubmit={handleSubmit} className="space-y-5">
@@ -390,12 +441,12 @@ const LoginPage = () => {
                   >
                     Password
                   </label>
-                  {/* <a
-                    href="#"
-                    className="text-xs font-semibold text-primary hover:underline hover:text-primary/80 transition-colors"
-                  >
+                  <button type="button" onClick={() => {
+                    setPassword("");
+                    setShowReset(true);
+                  }} className="text-xs font-semibold text-primary hover:underline">
                     Forgot password?
-                  </a> */}
+                  </button>
                 </div>
                 <div className="relative flex items-center rounded-xl border border-outline/30 bg-surface-container-lowest transition-all focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20">
                   <span className="material-symbols-outlined absolute left-3.5 text-xl text-on-surface-variant/70">
