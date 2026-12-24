@@ -1,3 +1,4 @@
+import { maskPhoneNumber } from "@/utils/maskPhoneNumber";
 import { useState, useMemo, useRef, useEffect } from "react";
 import { useNavigate } from "react-router";
 import { useCreateRevenueMutation } from "../hooks/useRevenue";
@@ -25,6 +26,7 @@ export const CreateRevenuePage = () => {
   const navigate = useNavigate();
   const [entryType, setEntryType] = useState<"LEAD" | "CUSTOM">("LEAD");
   const [form, setForm] = useState(EMPTY_FORM);
+  const [prefilledContact, setPrefilledContact] = useState<string | null>(null);
   const [selectedLeadId, setSelectedLeadId] = useState("");
 
   // Searchable dropdown state
@@ -61,7 +63,8 @@ export const CreateRevenuePage = () => {
 
   const handleSelectLead = (lead: LeadItem) => {
     setSelectedLeadId(lead._id);
-    setSearchQuery(`${lead.name}${lead.phone ? ` (${lead.phone})` : ""}`);
+    setPrefilledContact(lead.phone || null);
+    setSearchQuery(`${lead.name}${lead.phone ? ` (${maskPhoneNumber(lead.phone)})` : ""}`);
     setIsDropdownOpen(false);
 
     setForm((p) => ({
@@ -77,6 +80,7 @@ export const CreateRevenuePage = () => {
     setSelectedLeadId("");
     setSearchQuery("");
     if (type === "LEAD") {
+      setPrefilledContact(null);
       setForm((p) => ({ ...p, clientName: "", clientContact: "" }));
     }
   };
@@ -196,7 +200,7 @@ export const CreateRevenuePage = () => {
                     >
                       <div className="font-semibold">{lead.name}</div>
                       <div className="text-[10px] text-on-surface-variant">
-                        {[lead.phone, lead.email].filter(Boolean).join(" • ")}
+                        {[maskPhoneNumber(lead.phone), lead.email].filter(Boolean).join(" • ")}
                       </div>
                     </button>
                   ))
@@ -258,10 +262,12 @@ export const CreateRevenuePage = () => {
             </label>
             <input
               type="text"
-            //   readOnly={entryType === "LEAD" && Boolean(selectedLeadId)}
-              placeholder="Phone or Email"
-              value={form.clientContact}
-              onChange={(e) => setForm((p) => ({ ...p, clientContact: e.target.value }))}
+              placeholder={maskPhoneNumber(prefilledContact) || "Phone or Email"}
+              value={prefilledContact ? "" : form.clientContact}
+              onChange={(e) => {
+                setPrefilledContact(null);
+                setForm((p) => ({ ...p, clientContact: e.target.value }));
+              }}
               className="w-full rounded-xl border border-outline-variant/40 bg-surface-container-low px-3.5 py-2.5 text-xs text-on-surface outline-none focus:border-primary read-only:opacity-75"
             />
           </div>

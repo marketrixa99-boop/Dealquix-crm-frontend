@@ -1,3 +1,4 @@
+import { maskPhoneNumber } from "@/utils/maskPhoneNumber";
 import { useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -22,6 +23,7 @@ export const Dialer = () => {
   const queryClient = useQueryClient();
   const session = useQuery({ queryKey: ["dialixa", "session", user?._id], queryFn: dialixaApi.session, retry: false });
   const [number, setNumber] = useState(params.get("phone") || "");
+  const [redialNumberSelected, setRedialNumberSelected] = useState(Boolean(params.get("phone")));
   const [softphoneReady, setSoftphoneReady] = useState(false);
   const [cooldown, setCooldown] = useState(0);
   const [notice, setNotice] = useState("");
@@ -71,8 +73,13 @@ export const Dialer = () => {
             <p className="text-on-surface-variant">{session.data?.canCall ? "Extension enabled in CRM" : !session.data?.configured || !session.data?.enabled ? "Head must complete and enable Dialixa account setup." : "Ask Head or Admin to assign and enable your extension."}</p>
           </div>
           <label className="block space-y-2 text-sm font-semibold">{selectedLead ? `Customer · ${selectedLead.name}` : "Customer phone number"}
-            <input aria-label="Customer phone number" type="tel" inputMode="tel" value={number} readOnly={isEmployee || !!selectedLead} disabled={call.isPending || cooldown > 0} onChange={(e) => { setNumber(e.target.value); if (!call.isError && !call.isSuccess) requestId.current = crypto.randomUUID(); }} placeholder={isEmployee ? "Choose an assigned lead" : "Country code and phone number"} className="w-full rounded-xl border border-outline-variant/40 bg-surface-container-low px-4 py-3 text-lg font-mono outline-none focus:border-primary read-only:opacity-75" />
+            <input aria-label="Customer phone number" type="tel" inputMode="tel" value={selectedLead || redialNumberSelected ? maskPhoneNumber(number) : number} readOnly={isEmployee || !!selectedLead || redialNumberSelected} disabled={call.isPending || cooldown > 0} onChange={(e) => { setNumber(e.target.value); if (!call.isError && !call.isSuccess) requestId.current = crypto.randomUUID(); }} placeholder={isEmployee ? "Choose an assigned lead" : "Country code and phone number"} className="w-full rounded-xl border border-outline-variant/40 bg-surface-container-low px-4 py-3 text-lg font-mono outline-none focus:border-primary read-only:opacity-75" />
           </label>
+          {redialNumberSelected && !selectedLead && <button type="button" disabled={call.isPending || cooldown > 0} onClick={() => {
+            setNumber("");
+            setRedialNumberSelected(false);
+            startNewRequest();
+          }} className="text-sm font-semibold text-primary underline">Enter another number</button>}
           {isEmployee && <p className="text-sm text-on-surface-variant">Choose one of your assigned leads to place a call.</p>}
           <ol className="list-decimal space-y-2 pl-5 text-sm text-on-surface-variant"><li>Open your Dialixa softphone and keep it registered.</li><li>Request the call here, then answer on your softphone.</li><li>Dialixa dials the customer after you answer.</li></ol>
           <label className="flex items-start gap-3 text-sm"><input type="checkbox" checked={softphoneReady} onChange={(e) => setSoftphoneReady(e.target.checked)} disabled={call.isPending} className="mt-0.5 size-5 shrink-0 accent-primary" />My Dialixa softphone is open and registered.</label>
@@ -93,8 +100,9 @@ export const Dialer = () => {
       if (isEmployee && !redialLeadId) { setNotice("Choose an assigned CRM lead before redialling this number."); return; }
       setActiveLead(null);
       setNumber(phone);
+      setRedialNumberSelected(!redialLeadId);
       startNewRequest();
-      setParams(redialLeadId ? { leadId: redialLeadId } : { phone }, { replace: true });
+      setParams(redialLeadId ? { leadId: redialLeadId } : {}, { replace: true });
     }} />
   </div>;
 };
