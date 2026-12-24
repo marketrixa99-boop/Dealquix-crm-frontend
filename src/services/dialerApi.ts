@@ -7,7 +7,7 @@ export interface CallLogEntry {
   fromNumber: string;
   toNumber: string;
   callStatus: "started" | "answered" | "ended" | "missed" | "rejected" | "failed" | "requesting" | "requested" | "unknown";
-  provider?: "stringee" | "dialixa";
+  provider?: "stringee" | "dialixa" | "9ance";
   duration: number;
   recordingUrl?: string;
   createdAt: string;

@@ -1,3 +1,4 @@
+import { maskPhoneNumber } from "@/utils/maskPhoneNumber";
 import { useEffect, useMemo, useState } from "react";
 import { useParams, useNavigate, Link, useLocation } from "react-router";
 import { Can } from "@/components/Auth/Can";
@@ -303,7 +304,7 @@ const LeadDetailPage = () => {
                             <div>
                                 <span className="text-on-surface-variant/70 font-semibold block">Phone</span>
                                 <span className="font-bold text-on-surface">
-                                    {lead.phoneCountryCode} {lead.phone}
+                                    {maskPhoneNumber(lead.phone) || "—"}
                                 </span>
                             </div>
                             <div>
@@ -633,7 +634,7 @@ const LeadDetailPage = () => {
                                             {call.callStatus ?? "Call"}
                                         </p>
                                         <p className="text-on-surface-variant">
-                                            {call.fromNumber ?? "Unknown"} → {call.toNumber ?? "Unknown"}
+                                            {maskPhoneNumber(call.fromNumber) || "Unknown"} → {maskPhoneNumber(call.toNumber) || "Unknown"}
                                         </p>
                                     </div>
                                     <div className="text-right text-on-surface-variant">

@@ -1,3 +1,4 @@
+import { maskPhoneNumber } from "@/utils/maskPhoneNumber";
 // src/features/dialer/components/RecentCallLogsTable.tsx
 import { useNavigate } from "react-router";
 import { useCallLogs } from "../hooks/useCallHistory";
@@ -113,10 +114,10 @@ export const RecentCallLogsTable = ({
                 >
                   <td className="py-3 px-3 font-medium text-on-surface">
                     <div>
-                      {log.lead?.name || log.toNumber}
+                      {log.lead?.name || maskPhoneNumber(log.toNumber) || "Unknown"}
                       {log.lead?.name && (
                         <div className="text-[10px] text-on-surface-variant">
-                          {log.toNumber}
+                          {maskPhoneNumber(log.toNumber)}
                         </div>
                       )}
                     </div>
@@ -134,7 +135,7 @@ export const RecentCallLogsTable = ({
                     </span>
                   </td>
                   <td className="py-3 px-3 font-mono">
-                    {log.provider === "dialixa" ? "Unavailable" : formatDuration(log.duration)}
+                    {(log.provider === "dialixa" || log.provider === "9ance") ? "Unavailable" : formatDuration(log.duration)}
                   </td>
                   <td className="py-3 px-3 text-on-surface-variant">
                     {new Date(log.createdAt).toLocaleTimeString([], {
@@ -154,7 +155,7 @@ export const RecentCallLogsTable = ({
                         className="h-8 w-48 rounded"
                       />
                     ) : (
-                      <span className="text-gray-400">{log.provider === "dialixa" ? "Unavailable" : "No Recording"}</span>
+                      <span className="text-gray-400">{(log.provider === "dialixa" || log.provider === "9ance") ? "Unavailable" : "No Recording"}</span>
                     )}
                   </td>
 

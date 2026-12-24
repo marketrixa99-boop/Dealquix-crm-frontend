@@ -1,3 +1,4 @@
+import { maskPhoneNumber } from "@/utils/maskPhoneNumber";
 import type {
   CallLogEntry,
   GetCallLogsQueryParams,
@@ -553,7 +554,7 @@ const CallHistoryPage: React.FC = () => {
                             From
                           </span>
                           <span className="font-semibold text-on-surface">
-                            {log.fromNumber || "N/A"}
+                            {maskPhoneNumber(log.fromNumber) || "N/A"}
                           </span>
                         </div>
                         <div className="flex items-center gap-1.5">
@@ -561,7 +562,7 @@ const CallHistoryPage: React.FC = () => {
                             To
                           </span>
                           <span className="font-semibold text-on-surface">
-                            {log.toNumber || "N/A"}
+                            {maskPhoneNumber(log.toNumber) || "N/A"}
                           </span>
                         </div>
                       </div>
@@ -578,7 +579,7 @@ const CallHistoryPage: React.FC = () => {
                     </td>
 
                     <td className="py-3.5 px-4 font-mono font-semibold">
-                      {log.provider === "dialixa" ? "Unavailable" : formatDuration(log.duration)}
+                      {(log.provider === "dialixa" || log.provider === "9ance") ? "Unavailable" : formatDuration(log.duration)}
                     </td>
 
                     <td className="py-3.5 px-4">
@@ -595,7 +596,7 @@ const CallHistoryPage: React.FC = () => {
                         </audio>
                       ) : (
                         <span className="text-xs text-slate-400">
-                          {log.provider === "dialixa" ? "Unavailable" : "No Recording"}
+                          {(log.provider === "dialixa" || log.provider === "9ance") ? "Unavailable" : "No Recording"}
                         </span>
                       )}
                     </td>

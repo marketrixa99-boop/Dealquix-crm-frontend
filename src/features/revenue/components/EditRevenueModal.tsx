@@ -1,3 +1,4 @@
+import { maskPhoneNumber } from "@/utils/maskPhoneNumber";
 import { useEffect, useState } from "react";
 import Modal from "@/components/ui/Modal";
 import type { RevenueRecord } from "@/types/revenue";
@@ -25,11 +26,16 @@ const labelClass =
 
 const EditRevenueModal = ({ record, onClose }: EditRevenueModalProps) => {
   const [form, setForm] = useState(() => toForm(record));
+  const [contactEdited, setContactEdited] = useState(false);
   const updateRevenue = useUpdateRevenueMutation();
 
   useEffect(() => {
     setForm(toForm(record));
+    setContactEdited(false);
   }, [record]);
+
+  const storedContact = record?.clientContact?.trim() ?? "";
+  const maskStoredContact = !contactEdited && /^[+\d().\s-]+$/.test(storedContact);
 
   const isValid =
     Number(form.amount) > 0 && form.source.trim() !== "" && form.clientName.trim() !== "";
@@ -103,10 +109,22 @@ const EditRevenueModal = ({ record, onClose }: EditRevenueModalProps) => {
             <label className={labelClass}>Client Contact</label>
             <input
               type="text"
-              value={form.clientContact}
-              onChange={(e) => setForm((p) => ({ ...p, clientContact: e.target.value }))}
+              placeholder={maskStoredContact ? maskPhoneNumber(storedContact) : undefined}
+              value={maskStoredContact ? "" : form.clientContact}
+              onChange={(e) => {
+                setContactEdited(true);
+                setForm((p) => ({ ...p, clientContact: e.target.value }));
+              }}
               className={inputClass}
             />
+            {maskStoredContact && (
+              <button type="button" className="mt-1 text-xs text-primary underline" onClick={() => {
+                setContactEdited(true);
+                setForm((p) => ({ ...p, clientContact: "" }));
+              }}>
+                Clear contact
+              </button>
+            )}
           </div>
           <div>
             <label className={labelClass}>Reference / Invoice #</label>

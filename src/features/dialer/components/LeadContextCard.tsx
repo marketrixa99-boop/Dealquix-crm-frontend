@@ -1,3 +1,4 @@
+import { maskPhoneNumber } from "@/utils/maskPhoneNumber";
 // src/features/dialer/components/LeadContextCard.tsx
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
@@ -133,7 +134,7 @@ export const LeadContextCard: React.FC<LeadContextCardProps> = ({
               />
               {phoneNumber && (
                 <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] font-bold text-on-surface-variant/70 uppercase tracking-wider">
-                  Dialed: {phoneNumber}
+                  Dialed: {maskPhoneNumber(phoneNumber)}
                 </span>
               )}
             </div>
@@ -171,7 +172,7 @@ export const LeadContextCard: React.FC<LeadContextCardProps> = ({
                           {l.name}
                         </span>
                         <span className="block truncate text-[10px] text-on-surface-variant/70">
-                          {l.phoneCountryCode || "+91"} {l.phone}
+                          {maskPhoneNumber(l.phone)}
                           {l.email ? ` · ${l.email}` : ""}
                         </span>
                       </span>
@@ -206,7 +207,7 @@ export const LeadContextCard: React.FC<LeadContextCardProps> = ({
 
               <p className="text-xs text-on-surface-variant flex items-center gap-1">
                 <span className="material-symbols-outlined text-sm">call</span>
-                {matchedLead.phoneCountryCode || "+91"} {matchedLead.phone}
+                {maskPhoneNumber(matchedLead.phone)}
               </p>
 
               {matchedLead.email && (

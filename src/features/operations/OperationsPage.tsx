@@ -1,3 +1,4 @@
+import { maskPhoneNumber } from "@/utils/maskPhoneNumber";
 import { useState, type ReactNode, type FormEvent } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router";
@@ -155,7 +156,7 @@ function LeadPicker({
           <option value="">Choose a lead</option>
           {query.data?.map((lead) => (
             <option key={lead._id} value={lead._id}>
-              {lead.name} · {lead.phone}
+              {lead.name} · {maskPhoneNumber(lead.phone)}
             </option>
           ))}
         </select>
@@ -238,7 +239,7 @@ function Duplicates({ branchId }: { branchId?: string }) {
             key={`${row._id.branch || "none"}:${row._id.country}:${row._id.phone}`}
           >
             <p className="font-bold">
-              {row._id.country} {row._id.phone}
+              {maskPhoneNumber(row._id.phone)}
             </p>
             <p className="my-2">{row.count} matching leads</p>
             <Link

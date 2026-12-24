@@ -1,3 +1,4 @@
+import { maskPhoneNumber } from "@/utils/maskPhoneNumber";
 import { Link } from "react-router";
 import { useLeads, useMyFollowUps } from "@/features/leads/hooks/useLeads";
 import { useEmployeesQuery } from "@/features/employees";
@@ -315,7 +316,7 @@ const ManagerDashboard = () => {
                           <span className="material-symbols-outlined text-xs text-slate-400">
                             call
                           </span>
-                          {lead?.phone || "N/A"}
+                          {maskPhoneNumber(lead?.phone) || "N/A"}
                         </span>
                         <span className="font-mono text-[10px] font-semibold text-slate-600 bg-white px-2 py-0.5 rounded border border-slate-200/80">
                           {new Date(item.scheduledAt).toLocaleString("en-IN", {
