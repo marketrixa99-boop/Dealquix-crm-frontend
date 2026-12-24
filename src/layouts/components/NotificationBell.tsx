@@ -9,6 +9,7 @@ import {
 } from "@/features/integrations/hooks/useIntegrations";
 
 const ICONS: Record<string, string> = {
+  PASSWORD_RESET_REQUESTED: "lock_reset",
   INTEGRATION_LEAD_CREATED: "person_add",
   LEAD_WHATSAPP_RECEIVED: "chat",
   INTEGRATION_ERROR: "error",
@@ -33,6 +34,9 @@ const timeAgo = (iso: string) => {
  */
 const targetFor = (n: AppNotification): string | null => {
   if (!n.entityId) return null;
+  if (n.type === "PASSWORD_RESET_REQUESTED" && n.entityType === "User") {
+    return `/employees/${encodeURIComponent(n.entityId)}/profile`;
+  }
   if (n.entityType === "Lead") return `/leads/${n.entityId}${n.type === "LEAD_WHATSAPP_RECEIVED" ? "#whatsapp" : ""}`;
   return null;
 };

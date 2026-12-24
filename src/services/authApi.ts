@@ -33,6 +33,10 @@ export const authApi = {
     return data.data;
   },
 
+  requestPasswordReset: async (email: string) => {
+    await apiClient.post("/auth/password-reset/request", { email });
+  },
+
   me: async () => {
     const { data } = await apiClient.get<ApiEnvelope<{ user: AuthUser }>>(
       "/auth/me"
