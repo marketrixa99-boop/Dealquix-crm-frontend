@@ -3,10 +3,8 @@ import type { SyntheticEvent } from "react";
 export const getSafeRecordingUrl = (url?: string): string => {
   if (!url) return "";
 
-  if (url.includes("stringee.com")) {
-    const backendApi = import.meta.env.VITE_API_URL;
-    return `${backendApi}/dialer/recording-proxy?recordingUrl=${encodeURIComponent(url)}`;
-  }
+  // Legacy Stringee recordings are retained in call history, but their retired proxy is not called.
+  if (url.includes("stringee.com")) return "";
 
   return url;
 };
