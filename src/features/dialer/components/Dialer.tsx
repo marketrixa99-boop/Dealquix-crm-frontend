@@ -5,7 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuthStore } from "@/store/auth.store";
 import { useCallStore } from "@/store/call.store";
 import { useLead } from "@/features/leads/hooks/useLeads";
-import { dialixaApi, dialixaError } from "@/services/dialixaApi";
+import { nineanceApi, nineanceError } from "@/services/nineanceApi";
 import { dialerKeys } from "../hooks/useCallHistory";
 import { ActiveCallPanel, isFinishedCall } from "./ActiveCallPanel";
 import { LeadContextCard } from "./LeadContextCard";
@@ -22,13 +22,12 @@ export const Dialer = () => {
   const isEmployee = user?.role === "employee";
   const canManage = user?.role === "head" || user?.role === "admin";
   const queryClient = useQueryClient();
-  const session = useQuery({ queryKey: ["dialixa", "session", user?._id], queryFn: dialixaApi.session, retry: false });
-  const isNineance = session.data?.provider === "9ance";
-  const providerName = isNineance ? "9ance" : "Dialixa";
+  const session = useQuery({ queryKey: ["nineance", "session", user?._id], queryFn: nineanceApi.session, retry: false });
+  const providerName = "9ance";
   const liveCall = useQuery({
     queryKey: [...dialerKeys.all, "current-call", user?._id],
-    queryFn: dialixaApi.liveCall,
-    enabled: isNineance && !!session.data?.canCall,
+    queryFn: nineanceApi.liveCall,
+    enabled: !!session.data?.canCall,
     retry: false,
     refetchInterval: (query) => query.state.data && isFinishedCall(query.state.data.status) ? false : 4500,
   });
@@ -44,7 +43,7 @@ export const Dialer = () => {
   const [notice, setNotice] = useState("");
   const requestId = useRef(crypto.randomUUID());
   const inFlight = useRef(false);
-  const call = useMutation({ mutationFn: dialixaApi.call, retry: false });
+  const call = useMutation({ mutationFn: nineanceApi.call, retry: false });
 
   useEffect(() => {
     if (selectedLead) setNumber(`${selectedLead.phoneCountryCode}${selectedLead.phone}`);
@@ -79,7 +78,6 @@ export const Dialer = () => {
   return <div className="space-y-6 text-on-surface">
     <div className="flex flex-wrap items-center justify-between gap-3 border-b border-outline-variant/20 pb-4">
       <div><h1 className="text-2xl font-bold">{providerName} dialer</h1><p className="mt-1 text-sm text-on-surface-variant">Request a call from your assigned agent extension.</p></div>
-      {canManage && !isNineance && <Link to="/dialer/numbers" className="text-sm font-bold text-primary hover:underline">Dialer setup</Link>}
     </div>
     {activeCall && <ActiveCallPanel
       key={activeCall.id}
@@ -92,7 +90,7 @@ export const Dialer = () => {
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 items-start">
       <section className="rounded-2xl border border-outline-variant/30 bg-surface p-6 space-y-5">
         <h2 className="text-lg font-bold">Click to call</h2>
-        {session.isLoading ? <p>Checking dialer access…</p> : session.isError ? <div role="alert" className="space-y-2 text-sm text-rose-600"><p>{dialixaError(session.error)}</p><button type="button" onClick={() => session.refetch()} className="font-bold underline">Check again</button></div> : <>
+        {session.isLoading ? <p>Checking dialer access…</p> : session.isError ? <div role="alert" className="space-y-2 text-sm text-rose-600"><p>{nineanceError(session.error)}</p><button type="button" onClick={() => session.refetch()} className="font-bold underline">Check again</button></div> : <>
           <div className="rounded-xl bg-surface-container-low p-4 text-sm space-y-1">
             <p className="font-semibold">Agent line: {session.data?.extension || "Not assigned"}</p>
             <p className="text-on-surface-variant">{session.data?.canCall ? "Calling enabled in CRM" : !session.data?.configured || !session.data?.enabled ? `${providerName} account setup is pending.` : "Ask Head or Admin to enable your agent line."}</p>
@@ -117,7 +115,7 @@ export const Dialer = () => {
           <button type="button" onClick={handleCall} disabled={!session.data?.canCall || (useBrowserPhone && !audioReady) || !number.trim() || (isEmployee && !selectedLead) || !!(leadId && !directLead.data) || callIsConnected || audioBusy || call.isPending || call.isSuccess || call.isError || cooldown > 0} className="flex w-full items-center justify-center gap-2 rounded-xl bg-primary px-5 py-3 text-base font-bold text-on-primary disabled:opacity-50 disabled:cursor-not-allowed"><span className="material-symbols-outlined" aria-hidden="true">call</span>{call.isPending ? "Calling…" : "Call now"}</button>
         </>}
         {call.isSuccess && !activeCall && <div role="status" className="rounded-xl bg-emerald-500/10 p-4 text-sm text-emerald-800">{useBrowserPhone ? "Call requested. Answer in CRM when your line rings." : call.data.message}</div>}
-        {call.isError && <div role="alert" className="rounded-xl bg-rose-500/10 p-4 text-sm text-rose-700">{dialixaError(call.error)}</div>}
+        {call.isError && <div role="alert" className="rounded-xl bg-rose-500/10 p-4 text-sm text-rose-700">{nineanceError(call.error)}</div>}
         {(call.isSuccess || call.isError) && <button type="button" disabled={cooldown > 0 || call.isPending || callIsConnected} onClick={startNewRequest} className="text-sm font-semibold text-primary underline disabled:opacity-50">{cooldown > 0 ? `New request available in ${cooldown}s` : call.isError ? "I checked my softphone · start a new request" : "Start a new call request"}</button>}
         {notice && <p role="alert" className="text-sm text-rose-600">{notice}</p>}
         <p className="border-t border-outline-variant/20 pt-4 text-sm text-on-surface-variant">{useBrowserPhone ? "You can answer, mute and end calls in CRM while the audio line is connected." : `Call controls stay in ${providerName}. Live call status is shown above when available.`}</p>
