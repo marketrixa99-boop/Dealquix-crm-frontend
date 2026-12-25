@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { Web } from "sip.js";
-import { dialixaApi } from "@/services/dialixaApi";
+import { nineanceApi } from "@/services/nineanceApi";
 import { useCallStore } from "@/store/call.store";
 
 type PhoneState = "offline" | "connecting" | "ready" | "incoming" | "answering" | "connected";
@@ -51,7 +51,7 @@ export function BrowserPhone({ ownerId, onDialerPage }: { ownerId: string; onDia
     setState("connecting");
     setNotice("");
     try {
-      const [{ Web }, settings] = await Promise.all([import("sip.js"), dialixaApi.browserPhone()]);
+      const [{ Web }, settings] = await Promise.all([import("sip.js"), nineanceApi.browserPhone()]);
       if (!isCurrent() || !audio.current) return;
       const phone = new Web.SimpleUser(settings.websocket, {
         aor: settings.aor,
