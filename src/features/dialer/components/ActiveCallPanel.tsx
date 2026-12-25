@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { LiveDialerCall } from "@/services/dialixaApi";
+import type { LiveDialerCall } from "@/services/nineanceApi";
 
 const statusLabel: Record<LiveDialerCall["status"], string> = {
   requested: "Calling agent",
