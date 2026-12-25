@@ -20,7 +20,6 @@ export const Dialer = () => {
   const setActiveLead = useCallStore((s) => s.setActiveLead);
   const selectedLead = leadId ? directLead.data : activeLead;
   const isEmployee = user?.role === "employee";
-  const canManage = user?.role === "head" || user?.role === "admin";
   const queryClient = useQueryClient();
   const session = useQuery({ queryKey: ["nineance", "session", user?._id], queryFn: nineanceApi.session, retry: false });
   const providerName = "9ance";
