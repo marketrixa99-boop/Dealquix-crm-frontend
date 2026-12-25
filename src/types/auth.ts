@@ -118,11 +118,6 @@ export const PERMISSIONS = {
 
   DIALER_AGENT_VIEW: "dialer_agent:view",
   DIALER_AGENT_MANAGE: "dialer_agent:manage",
-  STRINGEE_NUMBER_CREATE: "stringee_number:create",
-  STRINGEE_NUMBER_UPDATE: "stringee_number:update",
-  STRINGEE_NUMBER_VIEW: "stringee_number:view",
-  STRINGEE_NUMBER_ASSIGN: "stringee_number:assign",
-  STRINGEE_NUMBER_DELETE: "stringee_number:delete",
 
   // Leave Management
   LEAVE_VIEW: "leave:view",
@@ -233,7 +228,6 @@ export const PERMISSIONS = {
   // Module-specific activity streams
   ACTIVITY_LOG_USER_VIEW: "activity-log:user:view",
   ACTIVITY_LOG_LEAD_VIEW: "activity-log:lead:view",
-  ACTIVITY_LOG_STRINGEE_VIEW: "activity-log:stringee:view",
   ACTIVITY_LOG_TASK_VIEW: "activity-log:task:view",
   ACTIVITY_LOG_ATTENDANCE_VIEW: "activity-log:attendance:view",
   ACTIVITY_LOG_LEAVE_VIEW: "activity-log:leave:view",

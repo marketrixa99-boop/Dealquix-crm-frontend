@@ -86,7 +86,7 @@ export const LeadCallHistory: React.FC<LeadCallHistoryProps> = ({ leadId }) => {
                 <span>Duration: {call.provider === "dialixa" || (call.provider === "9ance" && !["ended", "missed", "failed", "rejected"].includes(call.callStatus)) ? "Unavailable" : formatDuration(call.duration)}</span>
               </div>
 
-              {call.recordingUrl && (
+              {call.recordingUrl && !call.recordingUrl.includes("stringee.com") && (
                 <div className="pt-1">
                   <audio
                     controls

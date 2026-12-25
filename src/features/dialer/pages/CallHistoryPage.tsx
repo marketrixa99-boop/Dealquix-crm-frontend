@@ -583,7 +583,7 @@ const CallHistoryPage: React.FC = () => {
                     </td>
 
                     <td className="py-3.5 px-4">
-                      {log.recordingUrl ? (
+                      {log.recordingUrl && !log.recordingUrl.includes("stringee.com") ? (
                         <audio
                           controls
                           preload="metadata"

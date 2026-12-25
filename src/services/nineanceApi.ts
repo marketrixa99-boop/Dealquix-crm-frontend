@@ -2,8 +2,8 @@ import axios from "axios";
 import { apiClient } from "./apiClient";
 import type { ApiEnvelope } from "./apiEnvelope";
 
-export interface DialixaSession {
-  provider: "dialixa" | "9ance";
+export interface NineanceSession {
+  provider: "9ance";
   configured: boolean;
   enabled: boolean;
   extension: string | null;
@@ -11,13 +11,12 @@ export interface DialixaSession {
   browserPhone?: boolean;
   cooldownSeconds: number;
 }
-export interface DialixaSettings { enabled: boolean; apiBaseUrl: string; keyConfigured: boolean }
-export interface DialixaAgent {
+export interface NineanceAgent {
   _id: string; name: string; email: string; role: string; isActive: boolean;
-  dialixaExtension?: string; dialerEnabled?: boolean;
+  nineanceAgentMapped: boolean;
   branches: { _id: string; name: string }[];
 }
-export interface DialixaCallResult {
+export interface NineanceCallResult {
   accepted: boolean; status: "requested"; number: string;
   message: string; cooldownSeconds: number;
 }
@@ -34,26 +33,21 @@ export interface LiveDialerCall {
   tracking: "confirmed" | "waiting" | "unavailable";
 }
 
-export function dialixaError(error: unknown) {
+export function nineanceError(error: unknown) {
   return axios.isAxiosError<{ message?: string }>(error)
     ? error.response?.data?.message || "Could not reach the CRM. Check your connection and your agent phone before trying again."
     : error instanceof Error ? error.message : "Unable to complete this request.";
 }
 
-export const dialixaApi = {
-  session: async () => (await apiClient.get<ApiEnvelope<DialixaSession>>("/dialer/session")).data.data,
-  settings: async () => (await apiClient.get<ApiEnvelope<DialixaSettings>>("/dialer/settings")).data.data,
-  saveSettings: async (input: { enabled: boolean; apiBaseUrl: string; apiKey?: string }) =>
-    (await apiClient.put<ApiEnvelope<DialixaSettings>>("/dialer/settings", input)).data.data,
+export const nineanceApi = {
+  session: async () => (await apiClient.get<ApiEnvelope<NineanceSession>>("/dialer/session")).data.data,
   agents: async (page: number, search: string) => (await apiClient.get<{
-    success: boolean; data: DialixaAgent[]; pagination: { page: number; total: number; totalPages: number };
+    success: boolean; data: NineanceAgent[]; pagination: { page: number; total: number; totalPages: number };
   }>("/dialer/agents", { params: { page, search } })).data,
-  saveAgent: async (id: string, input: { extension: string | null; enabled: boolean }) =>
-    (await apiClient.patch(`/dialer/agents/${id}`, input)).data,
   browserPhone: async () => (await apiClient.get<ApiEnvelope<{
     username: string; password: string; aor: string; websocket: string;
   }>>("/dialer/browser-phone", { timeout: 10000 })).data.data,
   liveCall: async () => (await apiClient.get<ApiEnvelope<LiveDialerCall | null>>("/dialer/live-call", { timeout: 9000 })).data.data,
   call: async (input: { requestId: string; leadId?: string; number?: string }) =>
-    (await apiClient.post<ApiEnvelope<DialixaCallResult>>("/dialer/click-to-call", input, { timeout: 25000 })).data.data,
+    (await apiClient.post<ApiEnvelope<NineanceCallResult>>("/dialer/click-to-call", input, { timeout: 25000 })).data.data,
 };

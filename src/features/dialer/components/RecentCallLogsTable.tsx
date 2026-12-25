@@ -145,7 +145,7 @@ export const RecentCallLogsTable = ({
                   </td>
 
                   <td className="py-3 px-3">
-                    {log.recordingUrl ? (
+                    {log.recordingUrl && !log.recordingUrl.includes("stringee.com") ? (
                       <audio
                         controls
                         preload="metadata"

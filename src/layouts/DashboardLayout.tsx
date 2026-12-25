@@ -1,7 +1,7 @@
 import { Outlet, useLocation } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useAuthStore } from "@/store/auth.store";
-import { dialixaApi } from "@/services/dialixaApi";
+import { nineanceApi } from "@/services/nineanceApi";
 import { BrowserPhone } from "@/features/dialer/components/BrowserPhone";
 import TeamChat from "@/features/teamChat/TeamChat";
 import Header from "./components/Header";
@@ -15,8 +15,8 @@ const DashboardLayout = () => {
   const { pathname } = useLocation();
   const onDialerPage = pathname === "/dialer";
   const session = useQuery({
-    queryKey: ["dialixa", "session", userId],
-    queryFn: dialixaApi.session,
+    queryKey: ["nineance", "session", userId],
+    queryFn: nineanceApi.session,
     enabled: !!userId && (onDialerPage || pathname === "/leads"),
     retry: false,
     staleTime: 30000,

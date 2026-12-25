@@ -2,7 +2,7 @@ import { maskPhoneNumber } from "@/utils/maskPhoneNumber";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
-import { dialixaApi, dialixaError } from "@/services/dialixaApi";
+import { nineanceApi, nineanceError } from "@/services/nineanceApi";
 import { dialerKeys } from "@/features/dialer/hooks/useCallHistory";
 import {
   leadQueryKeys,
@@ -124,8 +124,8 @@ const LeadListPage = () => {
     setCallingLeadId(lead._id);
     try {
       const session = await queryClient.fetchQuery({
-        queryKey: ["dialixa", "session", currentUser?._id],
-        queryFn: dialixaApi.session,
+        queryKey: ["nineance", "session", currentUser?._id],
+        queryFn: nineanceApi.session,
         staleTime: 30000,
         retry: false,
       });
@@ -140,7 +140,7 @@ const LeadListPage = () => {
           return;
         }
       }
-      const result = await dialixaApi.call({
+      const result = await nineanceApi.call({
         leadId: lead._id,
         requestId: crypto.randomUUID(),
       });
@@ -148,7 +148,7 @@ const LeadListPage = () => {
       toast.success(result.message);
       navigate(`/dialer?leadId=${encodeURIComponent(lead._id)}`);
     } catch (error) {
-      toast.error(dialixaError(error));
+      toast.error(nineanceError(error));
     } finally {
       callInFlight.current = false;
       setCallingLeadId(null);
