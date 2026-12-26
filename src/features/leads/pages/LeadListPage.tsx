@@ -27,6 +27,7 @@ import { Can } from "@/components/Auth/Can";
 import LeadDetailModal from "../components/Leaddetailmodal";
 import AssignLeadModal from "../components/AssignLeadModal";
 import { useNavigate, useSearchParams } from "react-router";
+import { leadsApi } from "@/services/leadsApi";
 
 const PAGE_SIZE_OPTIONS = [10, 25, 50, 100];
 
@@ -157,6 +158,27 @@ const LeadListPage = () => {
   };
 
   const importLeads = useImportLeads();
+  const [isExportingLeads, setIsExportingLeads] = useState(false);
+
+  const handleExportAllLeads = async () => {
+    setIsExportingLeads(true);
+    try {
+      const blob = await leadsApi.exportAll();
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `dealquix-leads-${new Date().toISOString().slice(0, 10)}.xlsx`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+      toast.success("Lead records exported successfully.");
+    } catch (error) {
+      toast.error(getErrorMessage(error, "Unable to export lead records."));
+    } finally {
+      setIsExportingLeads(false);
+    }
+  };
 
   const [importFile, setImportFile] = useState<File | null>(null);
   const [importBranchId, setImportBranchId] = useState("");
@@ -368,6 +390,15 @@ const LeadListPage = () => {
 
         <div className="flex items-center gap-3 self-start md:self-auto shrink-0">
           <RefreshButton queryKey={leadQueryKeys.all} />
+          <button
+            type="button"
+            onClick={handleExportAllLeads}
+            disabled={isExportingLeads}
+            className="flex items-center justify-center gap-2 rounded-xl border border-outline-variant/40 bg-surface-container-lowest px-4 py-2.5 font-label-md text-xs font-bold text-on-surface hover:bg-surface-container disabled:cursor-not-allowed disabled:opacity-60 transition-colors"
+          >
+            <span className="material-symbols-outlined text-base">download</span>
+            <span>{isExportingLeads ? "Exporting Leads…" : "Export Leads"}</span>
+          </button>
 
           <Can permission={"lead:create"}>
             <button
