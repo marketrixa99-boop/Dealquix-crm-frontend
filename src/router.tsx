@@ -33,6 +33,7 @@ import {
 } from "@/features/attendance";
 import { TaskListPage, TaskFormPage, TaskDetailPage } from "@/features/tasks";
 import { CallHistoryPage, DialerPage, NineanceAgentManagementPage } from "./features/dialer";
+import SipConfigurationPage from "./features/dialer/pages/SipConfigurationPage";
 import { PerformanceDispatcher } from "./features/performance";
 import {
   LeaveApprovalsPage,
@@ -300,6 +301,7 @@ export const router = createBrowserRouter([
             element: <PermissionRoute permission={PERMISSIONS.CALL_INITIATE} />,
             children: [
               { path: "/dialer", element: <DialerPage /> },
+              { path: "/dialer/sip-configuration", element: <SipConfigurationPage /> },
               { path: "/dialer/history", element: <CallHistoryPage /> },
             ],
           },
