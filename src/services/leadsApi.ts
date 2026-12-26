@@ -9,6 +9,11 @@ export interface LeadListData {
 }
 
 export const leadsApi = {
+  /** Download all lead records visible to the signed-in user. */
+  exportAll: async (): Promise<Blob> => {
+    const response = await apiClient.get<Blob>("/leads/export", { responseType: "blob" });
+    return response.data;
+  },
   /**
    * GET /leads
    * List leads with pagination and filters.
