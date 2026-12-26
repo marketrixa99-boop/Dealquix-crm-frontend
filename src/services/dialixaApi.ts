@@ -17,6 +17,10 @@ export interface DialixaAgent {
   dialixaExtension?: string; dialerEnabled?: boolean;
   branches: { _id: string; name: string }[];
 }
+export interface SipConfigurationStatus {
+  agentAssigned: boolean; configured: boolean; verified: boolean;
+  username: string | null; sipUri: string | null; websocketUrl: string | null; verifiedAt: string | null;
+}
 export interface DialixaCallResult {
   accepted: boolean; status: "requested"; number: string;
   message: string; cooldownSeconds: number;
@@ -50,6 +54,12 @@ export const dialixaApi = {
   }>("/dialer/agents", { params: { page, search } })).data,
   saveAgent: async (id: string, input: { extension: string | null; enabled: boolean }) =>
     (await apiClient.patch(`/dialer/agents/${id}`, input)).data,
+  sipStatus: async () => (await apiClient.get<ApiEnvelope<SipConfigurationStatus>>("/dialer/sip-configuration", { timeout: 10000 })).data.data,
+  saveSipConfiguration: async (input: { username: string; password: string; uri: string; websocketUrl: string }) =>
+    (await apiClient.put<ApiEnvelope<SipConfigurationStatus>>("/dialer/sip-configuration", input, { timeout: 15000 })).data.data,
+  verifySipConfiguration: async () =>
+    (await apiClient.post<ApiEnvelope<SipConfigurationStatus>>("/dialer/sip-configuration/verify", {}, { timeout: 10000 })).data.data,
+  deleteSipConfiguration: async () => (await apiClient.delete("/dialer/sip-configuration")).data,
   browserPhone: async () => (await apiClient.get<ApiEnvelope<{
     username: string; password: string; aor: string; websocket: string; iceServers?: RTCIceServer[];
   }>>("/dialer/browser-phone", { timeout: 10000 })).data.data,
