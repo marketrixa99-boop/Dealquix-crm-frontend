@@ -37,7 +37,6 @@ export default function AgentManagementPage() {
   const activeUserCount = data?.users.filter((user) => user.isActive).length ?? 0;
 
   const getSelection = (user: ManagedUser) => selectedAgents[user.id] ?? user.agentId ?? "";
-  const getAgentName = (agentId: string | null) => data?.agents.find((agent) => agent.id === agentId)?.name ?? "Agent unavailable";
 
   return (
     <div className="min-h-screen bg-surface p-4 sm:p-6 lg:p-8 space-y-6 max-w-7xl mx-auto">
