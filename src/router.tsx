@@ -33,6 +33,7 @@ import {
 } from "@/features/attendance";
 import { TaskListPage, TaskFormPage, TaskDetailPage } from "@/features/tasks";
 import { CallHistoryPage, DialerPage } from "./features/dialer";
+import AgentManagementPage from "./features/dialer/pages/AgentManagementPage";
 import { PerformanceDispatcher } from "./features/performance";
 import {
   LeaveApprovalsPage,
@@ -296,6 +297,10 @@ export const router = createBrowserRouter([
               { path: "/dialer", element: <DialerPage /> },
               { path: "/dialer/history", element: <CallHistoryPage /> },
             ],
+          },
+          {
+            element: <PermissionRoute permission={PERMISSIONS.DIALER_AGENT_VIEW} />,
+            children: [{ path: "/dialer/agents", element: <AgentManagementPage /> }],
           },
           /* Contests */
           {
