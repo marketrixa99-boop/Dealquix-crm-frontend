@@ -91,6 +91,11 @@ export const NAV_GROUPS: NavGroup[] = [
             path: "/dialer/history",
             permissions: [PERMISSIONS.CALL_LOG_VIEW],
           },
+          {
+            label: "Agent Management",
+            path: "/dialer/agents",
+            permissions: [PERMISSIONS.DIALER_AGENT_VIEW],
+          },
         ],
       },
       {
