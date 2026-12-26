@@ -32,7 +32,7 @@ import {
   TeamAttendancePage,
 } from "@/features/attendance";
 import { TaskListPage, TaskFormPage, TaskDetailPage } from "@/features/tasks";
-import { CallHistoryPage, DialerPage } from "./features/dialer";
+import { CallHistoryPage, DialerPage, NineanceAgentManagementPage } from "./features/dialer";
 import { PerformanceDispatcher } from "./features/performance";
 import {
   LeaveApprovalsPage,
@@ -287,6 +287,12 @@ export const router = createBrowserRouter([
               { path: ROUTES.integrationConnect, element: <ConnectIntegrationPage /> },
               { path: ROUTES.integrationDetail, element: <IntegrationDetailPage /> },
             ],
+          },
+
+          /* 9ance Agent Management */
+          {
+            element: <PermissionRoute permission={PERMISSIONS.DIALER_AGENT_VIEW} />,
+            children: [{ path: "/dialer/agents", element: <NineanceAgentManagementPage /> }],
           },
 
           /* Dialer */
