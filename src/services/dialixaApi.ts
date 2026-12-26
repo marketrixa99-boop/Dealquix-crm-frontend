@@ -55,7 +55,7 @@ export const dialixaApi = {
   saveAgent: async (id: string, input: { extension: string | null; enabled: boolean }) =>
     (await apiClient.patch(`/dialer/agents/${id}`, input)).data,
   sipStatus: async () => (await apiClient.get<ApiEnvelope<SipConfigurationStatus>>("/dialer/sip-configuration", { timeout: 10000 })).data.data,
-  saveSipConfiguration: async (input: { username: string; password: string; uri: string; websocketUrl: string }) =>
+  saveSipConfiguration: async (input: { username: string; password: string }) =>
     (await apiClient.put<ApiEnvelope<SipConfigurationStatus>>("/dialer/sip-configuration", input, { timeout: 15000 })).data.data,
   verifySipConfiguration: async () =>
     (await apiClient.post<ApiEnvelope<SipConfigurationStatus>>("/dialer/sip-configuration/verify", {}, { timeout: 10000 })).data.data,
