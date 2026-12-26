@@ -29,15 +29,6 @@ export default function SipConfigurationPage() {
             },
           },
           media: { constraints: { audio: true, video: false } },
-          userAgentOptions: {
-            authorizationUsername: settings.username,
-            authorizationPassword: settings.password,
-            logBuiltinEnabled: false,
-            logConfiguration: false,
-            sessionDescriptionHandlerFactoryOptions: {
-              peerConnectionConfiguration: { iceServers: settings.iceServers || [] },
-            },
-          },
           delegate: {
             onRegistered: () => { window.clearTimeout(timer); resolve(); },
           },
