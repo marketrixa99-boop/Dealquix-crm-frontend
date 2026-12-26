@@ -60,6 +60,11 @@ export function BrowserPhone({ ownerId, onDialerPage }: { ownerId: string; onDia
           authorizationPassword: settings.password,
           logBuiltinEnabled: false,
           logConfiguration: false,
+          sessionDescriptionHandlerFactoryOptions: {
+            peerConnectionConfiguration: {
+              iceServers: settings.iceServers || [],
+            },
+          },
         },
         media: { constraints: { audio: true, video: false }, remote: { audio: audio.current } },
         delegate: {
