@@ -8,7 +8,12 @@ type ManagedUser = {
   agentId: string | null; assignmentSource: "database" | "legacy" | "unassigned";
   branches: Array<{ _id: string; name: string }>;
 };
-type NineanceAgent = { id: string; name: string; isActive: boolean; assignedToUserId: string | null };
+type NineanceAgent = {
+  id: string; name: string; email: string | null; phone: string | null; extension: string | null;
+  did: string | null; sipUsername: string | null; status: string | null;
+  linkedNineanceUserId: string | null; linkedNineanceUserName: string | null;
+  linkedNineanceUserEmail: string | null; isActive: boolean; assignedToUserId: string | null;
+};
 type ManagementResponse = { success: boolean; data: { users: ManagedUser[]; agents: NineanceAgent[] } };
 
 const queryKey = ["nineance-agent-management"];
@@ -19,6 +24,14 @@ export default function AgentManagementPage() {
   const { data, isLoading, isError, refetch, isFetching } = useQuery({
     queryKey,
     queryFn: async () => (await apiClient.get<ManagementResponse>("/dialer/agents/management")).data.data,
+  });
+  const sync = useMutation({
+    mutationFn: async () => apiClient.post("/dialer/agents/sync"),
+    onSuccess: async () => {
+      toast.success("9ance agents synced successfully");
+      await queryClient.invalidateQueries({ queryKey });
+    },
+    onError: () => toast.error("Could not sync agents from 9ance. Please check the connection."),
   });
   const assign = useMutation({
     mutationFn: async ({ userId, agentId }: { userId: string; agentId: string }) =>
@@ -48,9 +61,14 @@ export default function AgentManagementPage() {
           <h1 className="text-2xl sm:text-3xl font-extrabold text-on-surface">9ance Agent Management</h1>
           <p className="mt-1 text-sm text-on-surface-variant">Assign one 9ance calling agent to each CRM account. Existing legacy assignments are preserved.</p>
         </div>
-        <button onClick={() => refetch()} disabled={isFetching} className="rounded-xl border border-outline-variant px-4 py-2 text-sm font-semibold hover:bg-surface-container disabled:opacity-50">
-          {isFetching ? "Refreshing..." : "Refresh agents"}
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <button onClick={() => sync.mutate()} disabled={sync.isPending} className="rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-on-primary disabled:opacity-50">
+            {sync.isPending ? "Syncing from 9ance..." : "Sync agents from 9ance"}
+          </button>
+          <button onClick={() => refetch()} disabled={isFetching || sync.isPending} className="rounded-xl border border-outline-variant px-4 py-2 text-sm font-semibold hover:bg-surface-container disabled:opacity-50">
+            {isFetching ? "Refreshing..." : "Refresh list"}
+          </button>
+        </div>
       </div>
 
       {data && (
@@ -66,7 +84,7 @@ export default function AgentManagementPage() {
           : isError ? <div className="p-12 text-center"><p className="text-sm text-error">Unable to load 9ance agents. Check the 9ance connection and try again.</p><button onClick={() => refetch()} className="mt-3 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-on-primary">Try again</button></div>
           : !data?.users.length ? <div className="p-12 text-center text-sm text-on-surface-variant">No CRM users found.</div>
           : <div className="overflow-x-auto"><table className="w-full text-left text-sm">
-            <thead className="bg-surface-container text-xs uppercase tracking-wide text-on-surface-variant"><tr><th className="px-5 py-3">CRM user</th><th className="px-5 py-3">Role / Branch</th><th className="px-5 py-3">9ance agent</th><th className="px-5 py-3">Status</th><th className="px-5 py-3 text-right">Action</th></tr></thead>
+            <thead className="bg-surface-container text-xs uppercase tracking-wide text-on-surface-variant"><tr><th className="px-5 py-3">CRM user</th><th className="px-5 py-3">Role / Branch</th><th className="px-5 py-3">9ance agent / DID</th><th className="px-5 py-3">Status</th><th className="px-5 py-3 text-right">Action</th></tr></thead>
             <tbody className="divide-y divide-outline-variant/40">
               {data.users.map((user) => {
                 const selected = getSelection(user);
@@ -78,7 +96,7 @@ export default function AgentManagementPage() {
                   <td className="px-5 py-4 min-w-64">
                     <select value={selected} onChange={(event) => setSelectedAgents((prev) => ({ ...prev, [user.id]: event.target.value }))} disabled={!user.isActive || assign.isPending || unassign.isPending} className="w-full rounded-lg border border-outline-variant bg-surface px-3 py-2 text-sm text-on-surface disabled:opacity-50">
                       <option value="">No agent assigned</option>
-                      {options.map((agent) => <option key={agent.id} value={agent.id}>{agent.name}{agent.id === user.agentId && user.assignmentSource === "legacy" ? " (existing)" : ""}</option>)}
+                      {options.map((agent) => <option key={agent.id} value={agent.id}>{agent.name} · DID: {agent.did || "Not set"}{agent.id === user.agentId && user.assignmentSource === "legacy" ? " (existing)" : ""}</option>)}
                     </select>
                     {user.assignmentSource === "legacy" && <p className="mt-1 text-xs text-amber-700">Existing configuration mapping — save to move it into the database.</p>}
                     {user.assignmentSource === "database" && <p className="mt-1 text-xs text-emerald-700">Database managed</p>}
@@ -92,6 +110,24 @@ export default function AgentManagementPage() {
               })}
             </tbody>
           </table></div>}
+      </div>
+      <div className="rounded-xl border border-outline-variant/40 bg-surface-container-low p-4">
+        <h2 className="text-sm font-bold text-on-surface">Synced 9ance agents</h2>
+        <p className="mt-1 text-xs text-on-surface-variant">Use “Sync agents from 9ance” to pull the latest dashboard records. DID and extension are shown to help identify the correct calling line.</p>
+        <div className="mt-3 grid gap-2 sm:grid-cols-2">
+          {data?.agents.map((agent) => (
+            <div key={agent.id} className="rounded-lg border border-outline-variant/40 bg-surface-container-lowest p-3">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-sm font-semibold text-on-surface">{agent.name}</p>
+                <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${agent.isActive ? "bg-emerald-50 text-emerald-700" : "bg-surface-container text-on-surface-variant"}`}>{agent.isActive ? "Active" : "Inactive"}</span>
+              </div>
+              <p className="mt-1 text-xs text-on-surface-variant">DID: {agent.did || "Not set"} · Extension: {agent.extension || "—"}</p>
+              <p className="text-xs text-on-surface-variant">Phone: {agent.phone || "—"} · SIP: {agent.sipUsername || "—"}</p>
+              <p className="text-xs text-on-surface-variant">Linked 9ance user: {agent.linkedNineanceUserName || agent.linkedNineanceUserEmail || "Not linked"}</p>
+              <p className="mt-1 break-all text-[10px] text-on-surface-variant">Agent UUID: {agent.id}</p>
+            </div>
+          ))}
+        </div>
       </div>
       <p className="text-xs text-on-surface-variant">Only active 9ance agents that are not assigned to another CRM user can be selected. Inactive CRM users cannot receive new assignments. Agent credentials are never displayed here.</p>
     </div>
