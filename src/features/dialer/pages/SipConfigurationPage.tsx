@@ -29,7 +29,7 @@ export default function SipConfigurationPage() {
     setSaving(true); setNotice(null);
     let phone: any = null;
     try {
-      await dialixaApi.saveSipConfiguration({username,password});
+      const saved = await dialixaApi.saveSipConfiguration({username,password});
       setPassword("");
       setNotice({type:"info",text:"Details saved securely. Checking SIP registration…"});
       const { Web } = await import("sip.js");
