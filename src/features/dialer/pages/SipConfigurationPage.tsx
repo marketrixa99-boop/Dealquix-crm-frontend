@@ -24,10 +24,19 @@ export default function SipConfigurationPage() {
             authorizationPassword: settings.password,
             logBuiltinEnabled: false,
             logConfiguration: false,
+            sessionDescriptionHandlerFactoryOptions: {
+              peerConnectionConfiguration: { iceServers: settings.iceServers || [] },
+            },
           },
           media: { constraints: { audio: true, video: false } },
-          sessionDescriptionHandlerOptions: {
-            peerConnectionOptions: { rtcConfiguration: { iceServers: settings.iceServers || [] } },
+          userAgentOptions: {
+            authorizationUsername: settings.username,
+            authorizationPassword: settings.password,
+            logBuiltinEnabled: false,
+            logConfiguration: false,
+            sessionDescriptionHandlerFactoryOptions: {
+              peerConnectionConfiguration: { iceServers: settings.iceServers || [] },
+            },
           },
           delegate: {
             onRegistered: () => { window.clearTimeout(timer); resolve(); },
