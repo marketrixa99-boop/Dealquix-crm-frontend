@@ -97,6 +97,12 @@ export const NAV_GROUPS: NavGroup[] = [
             permissions: [PERMISSIONS.DIALER_AGENT_VIEW],
             roles: [ROLES.HEAD, ROLES.ADMIN],
           },
+          {
+            label: "SIP Configuration",
+            path: "/dialer/sip-configuration",
+            permissions: [PERMISSIONS.CALL_INITIATE],
+            roles: [ROLES.HEAD, ROLES.ADMIN, ROLES.MANAGER, ROLES.EMPLOYEE],
+          },
         ],
       },
       {
