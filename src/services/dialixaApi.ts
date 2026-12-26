@@ -51,7 +51,7 @@ export const dialixaApi = {
   saveAgent: async (id: string, input: { extension: string | null; enabled: boolean }) =>
     (await apiClient.patch(`/dialer/agents/${id}`, input)).data,
   browserPhone: async () => (await apiClient.get<ApiEnvelope<{
-    username: string; password: string; aor: string; websocket: string;
+    username: string; password: string; aor: string; websocket: string; iceServers?: RTCIceServer[];
   }>>("/dialer/browser-phone", { timeout: 10000 })).data.data,
   liveCall: async () => (await apiClient.get<ApiEnvelope<LiveDialerCall | null>>("/dialer/live-call", { timeout: 9000 })).data.data,
   call: async (input: { requestId: string; leadId?: string; number?: string }) =>
