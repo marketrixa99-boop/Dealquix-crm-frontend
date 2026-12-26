@@ -86,7 +86,7 @@ export default function AgentManagementPage() {
                   </td>
                   <td className="px-5 py-4"><span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${user.isActive ? "bg-emerald-50 text-emerald-700" : "bg-surface-container text-on-surface-variant"}`}>{user.isActive ? "Active" : "Inactive"}</span></td>
                   <td className="px-5 py-4 text-right whitespace-nowrap">
-                    <button disabled={!user.isActive || !selected || !changed || assign.isPending} onClick={() => assign.mutate({ userId: user.id, agentId: selected })} className="rounded-lg bg-primary px-3 py-2 text-xs font-semibold text-on-primary disabled:opacity-40">Save</button>
+                    <button disabled={!user.isActive || !selected || (!changed && user.assignmentSource !== "legacy") || assign.isPending} onClick={() => assign.mutate({ userId: user.id, agentId: selected })} className="rounded-lg bg-primary px-3 py-2 text-xs font-semibold text-on-primary disabled:opacity-40">Save</button>
                     {user.assignmentSource === "database" && <button disabled={unassign.isPending} onClick={() => unassign.mutate(user.id)} className="ml-2 rounded-lg border border-outline-variant px-3 py-2 text-xs font-semibold text-on-surface hover:bg-surface-container disabled:opacity-40">Unassign</button>}
                   </td>
                 </tr>;
