@@ -74,6 +74,9 @@ export function BrowserPhone({ ownerId, onDialerPage }: { ownerId: string; onDia
             if (!isCurrent()) return;
             window.clearTimeout(registrationTimer.current);
             setState("ready");
+            void dialixaApi.verifySipConfiguration().catch((error) => {
+              if (isCurrent()) setNotice(`SIP registered, but Dealquix could not save the verification status: ${dialixaError(error)}`);
+            });
           },
           onUnregistered: () => {
             if (!isCurrent()) return;
