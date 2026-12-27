@@ -63,7 +63,7 @@ export const dialixaApi = {
   browserPhone: async () => (await apiClient.get<ApiEnvelope<{
     username: string; password: string; aor: string; websocket: string; iceServers?: RTCIceServer[];
   }>>("/dialer/browser-phone", { timeout: 10000 })).data.data,
-  employeeBrowserPhone: async () =>
+  employeeBrowserPhone: async (input: { email: string; password: string }) =>
     (await apiClient.post<ApiEnvelope<{
       username: string; password: string; aor: string; websocket: string; iceServers?: RTCIceServer[];
     }>>("/dialer/employee-browser-phone", input, { timeout: 30000 })).data.data,
