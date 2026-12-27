@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { Web } from "sip.js";
-import { dialixaApi } from "@/services/dialixaApi";
+import { dialixaApi, dialixaError } from "@/services/dialixaApi";
 import { useCallStore } from "@/store/call.store";
 
 type PhoneState = "offline" | "connecting" | "ready" | "incoming" | "answering" | "connected";
@@ -50,8 +50,10 @@ export function BrowserPhone({ ownerId, onDialerPage }: { ownerId: string; onDia
     const isCurrent = () => generation.current === attempt;
     setState("connecting");
     setNotice("");
+    let stage: "fetch_config" | "websocket" | "register" = "fetch_config";
     try {
       const [{ Web }, settings] = await Promise.all([import("sip.js"), dialixaApi.browserPhone()]);
+      stage = "websocket";
       if (!isCurrent() || !audio.current) return;
       const phone = new Web.SimpleUser(settings.websocket, {
         aor: settings.aor,
@@ -101,11 +103,18 @@ export function BrowserPhone({ ownerId, onDialerPage }: { ownerId: string; onDia
 
       await phone.connect();
       if (!isCurrent()) { await phone.disconnect().catch(() => {}); return; }
+      stage = "register";
       await phone.register();
-    } catch {
+    } catch (error) {
       if (!isCurrent()) return;
       disconnect();
-      setNotice("Could not connect to your 9ance browser line.");
+      const detail = dialixaError(error);
+      const prefix = stage === "fetch_config"
+        ? "Dealquix could not retrieve your assigned 9ance SIP configuration."
+        : stage === "websocket"
+          ? "Could not open the 9ance SIP WebSocket connection."
+          : "9ance rejected or did not complete SIP registration.";
+      setNotice(`${prefix} ${detail}`);
     }
   };
 
