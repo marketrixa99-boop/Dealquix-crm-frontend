@@ -17,7 +17,6 @@ export default function SipConfigurationPage() {
     try {
       const settings = await dialixaApi.employeeBrowserPhone({ email, password });
       setPassword("");
-      setPassword("");
       const { Web } = await import("sip.js");
       await new Promise<void>((resolve, reject) => {
         const timer = window.setTimeout(() => reject(new Error("9ance did not confirm SIP registration within 20 seconds.")), 20000);
