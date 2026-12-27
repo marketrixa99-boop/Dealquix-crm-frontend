@@ -1,4 +1,3 @@
-import { maskPhoneNumber } from "@/utils/maskPhoneNumber";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
@@ -750,7 +749,7 @@ const LeadListPage = () => {
 
                           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                             <span className="text-on-surface-variant/80 font-medium">
-                              {maskPhoneNumber(lead.phone) || "—"}
+                              {lead.phone || "—"}
                             </span>
                             {lead.phone?.trim() && (
                               <button

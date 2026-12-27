@@ -1,4 +1,3 @@
-import { maskPhoneNumber } from "@/utils/maskPhoneNumber";
 import { useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import Modal from "@/components/ui/Modal";
@@ -112,7 +111,7 @@ const LeadDetailModal = ({ leadId, onClose }: LeadDetailModalProps) => {
                   </span>
                 </div>
                 <p className="font-body-sm text-xs text-on-surface-variant/80 mt-0.5">
-                  {maskPhoneNumber(lead.phone)} {lead.email ? `• ${lead.email}` : ""}
+                  {lead.phone} {lead.email ? `• ${lead.email}` : ""}
                 </p>
               </div>
 
