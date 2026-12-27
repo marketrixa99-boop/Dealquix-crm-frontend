@@ -5,7 +5,9 @@ import { dialixaApi, dialixaError } from "@/services/dialixaApi";
 type Notice = { type: "success" | "error" | "info"; text: string };
 
 export default function SipConfigurationPage() {
-  const [checking, setChecking] = useState(false);\n  const [email, setEmail] = useState("");\n  const [password, setPassword] = useState("");
+  const [checking, setChecking] = useState(false);
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [notice, setNotice] = useState<Notice | null>(null);
 
   const checkConnection = async () => {
@@ -13,7 +15,8 @@ export default function SipConfigurationPage() {
     setNotice({ type: "info", text: "Fetching your assigned 9ance SIP settings…" });
     let phone: any = null;
     try {
-      const settings = await dialixaApi.employeeBrowserPhone({ email: email.trim(), password });\n      setPassword("");
+      const settings = await dialixaApi.employeeBrowserPhone({ email: email.trim(), password });
+      setPassword("");
       const { Web } = await import("sip.js");
       await new Promise<void>((resolve, reject) => {
         const timer = window.setTimeout(() => reject(new Error("9ance did not confirm SIP registration within 20 seconds.")), 20000);
@@ -60,7 +63,8 @@ export default function SipConfigurationPage() {
           <div><h2 className="font-bold text-on-surface">Automatic 9ance configuration</h2><p className="text-xs text-on-surface-variant">Connection details are fetched securely for your assigned agent.</p></div>
         </div>
         <div className="mt-5 rounded-xl bg-surface p-4 text-sm leading-6 text-on-surface-variant">
-          <p>• Use your own 9ance login, not the shared admin account.</p>\n          <p>• No manual SIP URI or WebSocket entry.</p>
+          <p>• Use your own 9ance login, not the shared admin account.</p>
+          <p>• No manual SIP URI or WebSocket entry.</p>
           <p>• SIP credentials are requested from 9ance through the Dealquix backend.</p>
           <p>• This check only registers your browser line. It does not call a customer or change agent assignments.</p>
         </div>
