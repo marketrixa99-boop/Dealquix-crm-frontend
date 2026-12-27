@@ -6,14 +6,14 @@ type Notice = { type: "success" | "error" | "info"; text: string };
 
 export default function SipConfigurationPage() {
   const [checking, setChecking] = useState(false);
-  const [notice, setNotice] = useState<Notice | null>(null);
+  const [notice, setNotice] = useState<Notice | null>(null);\n  const [email, setEmail] = useState("");\n  const [password, setPassword] = useState("");
 
   const checkConnection = async () => {
     setChecking(true);
     setNotice({ type: "info", text: "Fetching your assigned 9ance SIP settings…" });
     let phone: any = null;
     try {
-      const settings = await dialixaApi.employeeBrowserPhone();
+      const settings = await dialixaApi.employeeBrowserPhone({ email, password });\n      setPassword("");
       const { Web } = await import("sip.js");
       await new Promise<void>((resolve, reject) => {
         const timer = window.setTimeout(() => reject(new Error("9ance did not confirm SIP registration within 20 seconds.")), 20000);
@@ -52,12 +52,12 @@ export default function SipConfigurationPage() {
       <div>
         <div className="mb-2 flex items-center gap-2 text-sm font-semibold text-primary"><Phone size={17} /> DIALER SETTINGS</div>
         <h1 className="text-2xl font-bold text-on-surface sm:text-3xl">SIP Configuration</h1>
-        <p className="mt-2 max-w-2xl text-sm text-on-surface-variant">Dealquix automatically verifies your assigned 9ance agent using the DID mapped to your employee account. No manual login details are required.</p>
+        <p className="mt-2 max-w-2xl text-sm text-on-surface-variant">Sign in with your own 9ance email address and password. Dealquix will verify that your 9ance account matches the agent assigned to your employee profile.</p>
       </div>
       <section className="rounded-2xl border border-outline-variant/50 bg-surface-container-low p-5 sm:p-6">
         <div className="flex items-center gap-3">
           <div className="rounded-xl bg-primary/10 p-3 text-primary"><ShieldCheck size={22} /></div>
-          <div><h2 className="font-bold text-on-surface">Automatic 9ance configuration</h2><p className="text-xs text-on-surface-variant">Connection details are fetched securely for your assigned agent.</p></div>
+          <div><h2 className="font-bold text-on-surface">Connect your 9ance account</h2><p className="text-xs text-on-surface-variant">Use your individual 9ance account credentials.</p></div>
         </div>
         <div className="mt-5 rounded-xl bg-surface p-4 text-sm leading-6 text-on-surface-variant">
           <p>• Your login ID and password are generated from your assigned DID.</p>
@@ -69,7 +69,7 @@ export default function SipConfigurationPage() {
           {notice.type === "success" ? <CheckCircle2 size={18} className="mt-0.5 shrink-0" /> : notice.type === "error" ? <CircleAlert size={18} className="mt-0.5 shrink-0" /> : <LoaderCircle size={18} className="mt-0.5 shrink-0 animate-spin" />}
           <span>{notice.text}</span>
         </div>}
-        <button type="button" disabled={checking} onClick={() => void checkConnection()} className="mt-5 inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary px-5 py-2.5 text-sm font-bold text-on-primary disabled:opacity-50">
+        <button type="button" disabled={checking || !email.trim() || !password} onClick={() => void checkConnection()} className="mt-5 inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary px-5 py-2.5 text-sm font-bold text-on-primary disabled:opacity-50">
           {checking && <LoaderCircle size={16} className="animate-spin" />}{checking ? "Checking 9ance connection…" : "Check 9ance SIP Connection"}
         </button>
       </section>
