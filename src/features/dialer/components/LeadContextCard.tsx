@@ -1,4 +1,3 @@
-import { maskPhoneNumber } from "@/utils/maskPhoneNumber";
 // src/features/dialer/components/LeadContextCard.tsx
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
@@ -207,7 +206,7 @@ export const LeadContextCard: React.FC<LeadContextCardProps> = ({
 
               <p className="text-xs text-on-surface-variant flex items-center gap-1">
                 <span className="material-symbols-outlined text-sm">call</span>
-                {maskPhoneNumber(matchedLead.phone)}
+                {matchedLead.phone}
               </p>
 
               {matchedLead.email && (
