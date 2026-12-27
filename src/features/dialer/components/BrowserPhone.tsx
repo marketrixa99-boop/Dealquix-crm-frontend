@@ -88,12 +88,22 @@ export function BrowserPhone({ ownerId, onDialerPage }: { ownerId: string; onDia
             disconnect();
             setNotice("The connection to 9ance was lost. Connect audio again.");
           },
-          onCallReceived: () => { if (isCurrent()) setState("incoming"); },
-          onCallAnswered: () => { if (isCurrent()) setState("connected"); },
+          onCallReceived: () => {
+            if (!isCurrent()) return;
+            console.info("[Dealquix SIP] Call offer received by browser dialer.");
+            setState("incoming");
+          },
+          onCallAnswered: () => {
+            if (!isCurrent()) return;
+            console.info("[Dealquix SIP] Browser dialer reports call answered.");
+            setState("connected");
+          },
           onCallHangup: () => {
             if (!isCurrent()) return;
+            console.info("[Dealquix SIP] Call ended by the SIP session.");
             setMuted(false);
             setState("ready");
+            setNotice("The SIP call ended. Your line is still registered. If the lead answered but the call ended, check the 9ance call record for the hangup reason.");
           },
         },
       });
@@ -125,10 +135,16 @@ export function BrowserPhone({ ownerId, onDialerPage }: { ownerId: string; onDia
     if (!client.current || state !== "incoming") return;
     setState("answering");
     setNotice("");
-    try { await client.current.answer(); }
-    catch {
+    try {
+      await client.current.answer();
+      console.info("[Dealquix SIP] Answer request completed in SIP.js.");
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : String(error);
+      console.error("[Dealquix SIP] Answer request failed:", detail);
       setState((current) => current === "answering" ? "incoming" : current);
-      setNotice("Could not answer. Allow microphone access, then try again.");
+      setNotice(detail
+        ? `Could not answer the call: ${detail}`
+        : "Could not answer the call. Check microphone permission and browser audio access.");
     }
   };
 
