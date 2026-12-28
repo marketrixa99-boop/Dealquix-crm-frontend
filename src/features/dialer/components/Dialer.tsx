@@ -62,7 +62,23 @@ export const Dialer = () => {
     setNotice("");
     if (activeCall) setDismissedCallId(activeCall.id);
   };
+  const appendDialpadKey = (key: string) => {
+    if (selectedLead || redialNumberSelected || call.isPending || cooldown > 0) return;
+    setNumber((current) => current + key);
+    setNotice("");
+    if (call.isError || call.isSuccess) startNewRequest();
+  };
+  const clearDialedNumber = () => {
+    if (selectedLead || redialNumberSelected || call.isPending || cooldown > 0) return;
+    setNumber("");
+    setNotice("");
+    if (call.isError || call.isSuccess) startNewRequest();
+  };
   const handleCall = async () => {
+    if (/[#*]/.test(number)) {
+      setNotice("Use digits only for an outbound phone number. * and # are not supported as destination-number characters.");
+      return;
+    }
     if (inFlight.current || (useBrowserPhone && !audioReady) || cooldown > 0 || callIsConnected || audioBusy || (isEmployee && !selectedLead) || call.isSuccess || call.isError) return;
     inFlight.current = true;
     setNotice("");
@@ -102,9 +118,22 @@ export const Dialer = () => {
               <p className="text-sm font-semibold">Choose a lead to call</p>
               <Link to="/leads?view=mine" className="mt-2 inline-flex min-h-11 items-center text-sm font-semibold text-primary underline">Open my leads</Link>
             </div>
-          ) : <label className="block space-y-2 text-sm font-semibold">{selectedLead ? `Customer · ${selectedLead.name}` : "Customer phone number"}
-            <input aria-label="Customer phone number" type="tel" inputMode="tel" value={isEmployee || selectedLead || redialNumberSelected ? maskPhoneNumber(number) : number} readOnly={isEmployee || !!selectedLead || redialNumberSelected} disabled={call.isPending || cooldown > 0} onChange={(e) => { setNumber(e.target.value); if (!call.isError && !call.isSuccess) requestId.current = crypto.randomUUID(); }} placeholder={isEmployee ? "Choose an assigned lead" : "Country code and phone number"} className="w-full rounded-xl border border-outline-variant/40 bg-surface-container-low px-4 py-3 text-lg font-mono outline-none focus:border-primary read-only:opacity-75" />
-          </label>}
+          ) : <>
+            <label className="block space-y-2 text-sm font-semibold">{selectedLead ? `Customer · ${selectedLead.name}` : "Customer phone number"}
+              <div className="flex items-center gap-2 rounded-xl border border-outline-variant/40 bg-surface-container-low px-4 py-3 focus-within:border-primary">
+                <input aria-label="Customer phone number" type="tel" inputMode="tel" value={isEmployee || selectedLead || redialNumberSelected ? maskPhoneNumber(number) : number} readOnly={isEmployee || !!selectedLead || redialNumberSelected} disabled={call.isPending || cooldown > 0} onChange={(e) => { setNumber(e.target.value.replace(/[^0-9+]/g, "")); if (!call.isError && !call.isSuccess) requestId.current = crypto.randomUUID(); }} placeholder={isEmployee ? "Choose an assigned lead" : "Enter phone number"} className="min-w-0 flex-1 bg-transparent text-xl font-mono outline-none read-only:opacity-75" />
+                {!selectedLead && !isEmployee && !redialNumberSelected && number && <button type="button" aria-label="Clear number" onClick={clearDialedNumber} className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-on-surface-variant hover:bg-surface-container">×</button>}
+              </div>
+            </label>
+            {!isEmployee && !selectedLead && !redialNumberSelected && <div className="mx-auto grid w-full max-w-[300px] grid-cols-3 gap-2" aria-label="Phone keypad">
+              {(["1", "2", "3", "4", "5", "6", "7", "8", "9", "*", "0", "#"] as const).map((key) => (
+                <button key={key} type="button" onClick={() => appendDialpadKey(key)} disabled={call.isPending || cooldown > 0} className="h-14 rounded-2xl border border-outline-variant/40 bg-surface hover:bg-surface-container-low text-xl font-semibold shadow-sm transition-colors active:scale-[0.98] disabled:opacity-40" aria-label={`Dial ${key}`}>{key}</button>
+              ))}
+            </div>}
+            {!isEmployee && !selectedLead && !redialNumberSelected && <div className="flex justify-center">
+              <button type="button" onClick={() => setNumber((current) => current.slice(0, -1))} disabled={!number || call.isPending || cooldown > 0} className="rounded-lg px-4 py-2 text-sm font-semibold text-on-surface-variant hover:bg-surface-container disabled:opacity-40">⌫ Backspace</button>
+            </div>}
+          </>}
           {!isEmployee && redialNumberSelected && !selectedLead && <button type="button" disabled={call.isPending || cooldown > 0} onClick={() => {
             setNumber("");
             setRedialNumberSelected(false);
