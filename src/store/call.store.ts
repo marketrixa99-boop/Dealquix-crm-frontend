@@ -11,7 +11,9 @@ interface CallStoreState {
     callRef: any | null;
     browserPhone: { ownerId: string; ready: boolean; busy: boolean } | null;
     setBrowserPhone: (phone: CallStoreState["browserPhone"]) => void;
-    activeLead: Lead | null; // <-- Added here
+    activeLead: Lead | null;
+    outgoingCallPending: boolean;
+    setOutgoingCallPending: (pending: boolean) => void;
 
     setCallState: (state: CallState) => void;
     setDurationSec: (updater: number | ((prev: number) => number)) => void;
@@ -29,7 +31,9 @@ export const useCallStore = create<CallStoreState>((set) => ({
     callRef: null,
     browserPhone: null,
     setBrowserPhone: (browserPhone) => set({ browserPhone }),
-    activeLead: null, // <-- Default
+    activeLead: null,
+    outgoingCallPending: false,
+    setOutgoingCallPending: (outgoingCallPending) => set({ outgoingCallPending }),
 
     setCallState: (callState) => set({ callState }),
     setDurationSec: (updater) =>
@@ -46,5 +50,6 @@ export const useCallStore = create<CallStoreState>((set) => ({
             durationSec: 0,
             toNumber: "",
             callRef: null,
+            outgoingCallPending: false,
         }),
 }));
