@@ -1083,30 +1083,21 @@ const LeadListPage = () => {
 
                     <div className="flex gap-2">
                       <input
-                        type="text"
-                        required
-                        maxLength={5}
-                        value={manualForm.phoneCountryCode}
-                        onChange={(e) =>
-                          setManualForm({
-                            ...manualForm,
-                            phoneCountryCode: e.target.value,
-                          })
-                        }
-                        className="w-20 rounded-xl border border-outline-variant/40 bg-surface-container-low px-3 py-2 text-xs font-medium text-on-surface outline-none focus:border-primary"
-                      />
-
-                      <input
                         type="tel"
+                        inputMode="numeric"
+                        autoComplete="tel-national"
                         required
-                        minLength={6}
-                        maxLength={15}
+                        minLength={10}
+                        maxLength={10}
+                        pattern="[0-9]{10}"
+                        title="Enter exactly 10 digits"
                         placeholder="9876543210"
                         value={manualForm.phone}
                         onChange={(e) =>
                           setManualForm({
                             ...manualForm,
-                            phone: e.target.value.replace(/\D/g, ""),
+                            phone: e.target.value.replace(/\D/g, "").slice(0, 10),
+                            phoneCountryCode: "+91",
                           })
                         }
                         className="flex-1 rounded-xl border border-outline-variant/40 bg-surface-container-low px-3 py-2 text-xs font-medium text-on-surface outline-none focus:border-primary"
