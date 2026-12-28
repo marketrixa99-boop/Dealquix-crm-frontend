@@ -1,7 +1,10 @@
+import { MessageSquare, Minus } from "lucide-react";
+import { CommunicationsTabs } from "./CommunicationsHub";
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiClient } from "@/services/apiClient";
 import { useAuthStore } from "@/store/auth.store";
+import { useCommunicationsStore } from "@/store/communications.store";
 import { getErrorMessage } from "@/utils/getErrorMessage";
 
 type Message = {
@@ -18,7 +21,10 @@ const get = async <T,>(path: string, params?: object) =>
   (await apiClient.get<{ data: T }>(`/team-chat${path}`, { params })).data.data;
 
 function BranchChat({ userId }: { userId: string }) {
-  const [open, setOpen] = useState(false);
+  const panel = useCommunicationsStore((s) => s.panel);
+  const setPanel = useCommunicationsStore((s) => s.setPanel);
+  const open = panel === "chat";
+  const setOpen = (value: boolean) => setPanel(value ? "chat" : null);
   const [selectedBranch, setSelectedBranch] = useState("");
   const [before, setBefore] = useState<string>();
   const [draft, setDraft] = useState("");
@@ -28,9 +34,9 @@ function BranchChat({ userId }: { userId: string }) {
     clientMessageId: string;
   }>();
   const queryClient = useQueryClient();
+  const sending = useRef(false);
   const end = useRef<HTMLDivElement>(null),
-    textarea = useRef<HTMLTextAreaElement>(null),
-    trigger = useRef<HTMLButtonElement>(null);
+    textarea = useRef<HTMLTextAreaElement>(null);
   const branches = useQuery({
     queryKey: ["team-chat", userId, "branches"],
     queryFn: () => get<{ _id: string; name: string }[]>("/branches"),
@@ -60,6 +66,7 @@ function BranchChat({ userId }: { userId: string }) {
         )
       ).data.data,
     onSuccess: (_result, payload) => {
+      sending.current = false;
       setDraft("");
       setRetry(undefined);
       setBefore(undefined);
@@ -78,7 +85,7 @@ function BranchChat({ userId }: { userId: string }) {
   }, [open, branchId]);
   const close = () => {
     setOpen(false);
-    trigger.current?.focus();
+    requestAnimationFrame(() => document.getElementById("communications-trigger")?.focus());
   };
   const changeBranch = (value: string) => {
     setSelectedBranch(value);
@@ -90,20 +97,6 @@ function BranchChat({ userId }: { userId: string }) {
   const error = branches.error || messages.error || send.error;
   return (
     <>
-      <button
-        ref={trigger}
-        type="button"
-        onClick={() => setOpen((value) => !value)}
-        aria-label={open ? "Close team chat" : "Open team chat"}
-        aria-expanded={open}
-        aria-controls="team-chat-panel"
-        className="fixed bottom-44 right-4 z-[60] flex min-h-12 items-center gap-2 rounded-full bg-primary px-4 py-3 text-sm font-bold text-on-primary shadow-xl sm:right-6"
-      >
-        <span className="material-symbols-outlined" aria-hidden="true">
-          chat
-        </span>
-        Team chat
-      </button>
       {open ? (
         <section
           id="team-chat-panel"
@@ -112,24 +105,13 @@ function BranchChat({ userId }: { userId: string }) {
           onKeyDown={(e) => {
             if (e.key === "Escape") close();
           }}
-          className="fixed bottom-[14.5rem] right-3 z-[60] flex max-h-[65dvh] w-[calc(100vw-1.5rem)] max-w-sm flex-col overflow-hidden rounded-2xl border border-outline-variant/40 bg-surface-container-lowest text-on-surface shadow-2xl sm:right-6"
+          className="fixed bottom-[calc(1.5rem+env(safe-area-inset-bottom))] right-4 z-[60] flex h-[min(580px,calc(100dvh-3rem-env(safe-area-inset-bottom)))] w-[calc(100vw-2rem)] max-w-[360px] origin-bottom-right flex-col overflow-hidden rounded-2xl border border-outline-variant/40 bg-surface-container-lowest text-on-surface shadow-[0_16px_64px_-12px_rgba(11,28,48,0.25)] sm:right-6"
         >
-          <header className="flex items-center justify-between border-b border-outline-variant/20 px-4 py-2">
-            <div>
-              <h2 className="font-bold">Team chat</h2>
-              <p className="text-xs text-on-surface-variant">
-                Branch conversation · updates every 10 seconds
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={close}
-              aria-label="Close chat panel"
-              className="min-h-11 min-w-11 rounded-xl text-xl"
-            >
-              ×
-            </button>
+          <header className="flex shrink-0 items-center justify-between gap-3 border-b border-outline-variant/25 px-5 py-3">
+            <div className="flex min-w-0 items-center gap-3"><div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-primary/8 text-primary"><MessageSquare size={19} /></div><div><h2 className="text-sm font-bold tracking-tight">Calls & chat</h2><p className="mt-0.5 text-[11px] text-on-surface-variant">Your branch conversation</p></div></div>
+            <button type="button" onClick={close} title="Minimize chat" aria-label="Minimize chat" className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-on-surface-variant hover:bg-surface-container-low focus-visible:outline-2 focus-visible:outline-primary"><Minus size={18} /></button>
           </header>
+          <CommunicationsTabs />
           <div className="border-b border-outline-variant/20 p-3">
             <label className="text-xs font-bold">
               Branch
@@ -266,7 +248,8 @@ function BranchChat({ userId }: { userId: string }) {
             className="border-t border-outline-variant/20 p-3"
             onSubmit={(e) => {
               e.preventDefault();
-              if (!draft.trim() || !branchId || send.isPending || retry) return;
+              if (!draft.trim() || !branchId || sending.current || send.isPending || retry) return;
+              sending.current = true;
               const payload = {
                 branchId,
                 text: draft.trim(),
