@@ -19,7 +19,6 @@ export const Dialer = () => {
   const activeLead = useCallStore((s) => s.activeLead);
   const setActiveLead = useCallStore((s) => s.setActiveLead);
   const selectedLead = leadId ? directLead.data : activeLead;
-  const isEmployee = user?.role === "employee";
   const canManage = user?.role === "head" || user?.role === "admin";
   const queryClient = useQueryClient();
   const session = useQuery({ queryKey: ["dialixa", "session", user?._id], queryFn: dialixaApi.session, retry: false });
@@ -79,7 +78,7 @@ export const Dialer = () => {
       setNotice("Use digits only for an outbound phone number. * and # are not supported as destination-number characters.");
       return;
     }
-    if (inFlight.current || (useBrowserPhone && !audioReady) || cooldown > 0 || callIsConnected || audioBusy || (isEmployee && !selectedLead) || call.isSuccess || call.isError) return;
+    if (inFlight.current || (useBrowserPhone && !audioReady) || cooldown > 0 || callIsConnected || audioBusy || call.isSuccess || call.isError) return;
     inFlight.current = true;
     setNotice("");
     try {
@@ -113,24 +112,19 @@ export const Dialer = () => {
             <p className="font-semibold">Agent line: {session.data?.extension || "Not assigned"}</p>
             <p className="text-on-surface-variant">{session.data?.canCall ? "Calling enabled in CRM" : !session.data?.configured || !session.data?.enabled ? `${providerName} account setup is pending.` : "Ask Head or Admin to enable your agent line."}</p>
           </div>
-          {isEmployee && !selectedLead ? (
-            <div className="rounded-xl border border-outline-variant/40 p-4">
-              <p className="text-sm font-semibold">Choose a lead to call</p>
-              <Link to="/leads?view=mine" className="mt-2 inline-flex min-h-11 items-center text-sm font-semibold text-primary underline">Open my leads</Link>
-            </div>
-          ) : <>
+          {<>
             <label className="block space-y-2 text-sm font-semibold">{selectedLead ? `Customer · ${selectedLead.name}` : "Customer phone number"}
               <div className="flex items-center gap-2 rounded-xl border border-outline-variant/40 bg-surface-container-low px-4 py-3 focus-within:border-primary">
-                <input aria-label="Customer phone number" type="tel" inputMode="tel" value={isEmployee || selectedLead || redialNumberSelected ? maskPhoneNumber(number) : number} readOnly={isEmployee || !!selectedLead || redialNumberSelected} disabled={call.isPending || cooldown > 0} onChange={(e) => { setNumber(e.target.value.replace(/[^0-9+]/g, "")); if (!call.isError && !call.isSuccess) requestId.current = crypto.randomUUID(); }} placeholder={isEmployee ? "Choose an assigned lead" : "Enter phone number"} className="min-w-0 flex-1 bg-transparent text-xl font-mono outline-none read-only:opacity-75" />
-                {!selectedLead && !isEmployee && !redialNumberSelected && number && <button type="button" aria-label="Clear number" onClick={clearDialedNumber} className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-on-surface-variant hover:bg-surface-container">×</button>}
+                <input aria-label="Customer phone number" type="tel" inputMode="tel" value={selectedLead || redialNumberSelected ? maskPhoneNumber(number) : number} readOnly={!!selectedLead || redialNumberSelected} disabled={call.isPending || cooldown > 0} onChange={(e) => { setNumber(e.target.value.replace(/[^0-9+]/g, "")); if (!call.isError && !call.isSuccess) requestId.current = crypto.randomUUID(); }} placeholder="Enter 10-digit phone number or select a CRM lead" className="min-w-0 flex-1 bg-transparent text-xl font-mono outline-none read-only:opacity-75" />
+                {!selectedLead && !redialNumberSelected && number && <button type="button" aria-label="Clear number" onClick={clearDialedNumber} className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-on-surface-variant hover:bg-surface-container">×</button>}
               </div>
             </label>
-            {!isEmployee && !selectedLead && !redialNumberSelected && <div className="mx-auto grid w-full max-w-[300px] grid-cols-3 gap-2" aria-label="Phone keypad">
+            {!selectedLead && !redialNumberSelected && <div className="mx-auto grid w-full max-w-[300px] grid-cols-3 gap-2" aria-label="Phone keypad">
               {(["1", "2", "3", "4", "5", "6", "7", "8", "9", "*", "0", "#"] as const).map((key) => (
                 <button key={key} type="button" onClick={() => appendDialpadKey(key)} disabled={call.isPending || cooldown > 0} className="h-14 rounded-2xl border border-outline-variant/40 bg-surface hover:bg-surface-container-low text-xl font-semibold shadow-sm transition-colors active:scale-[0.98] disabled:opacity-40" aria-label={`Dial ${key}`}>{key}</button>
               ))}
             </div>}
-            {!isEmployee && !selectedLead && !redialNumberSelected && <div className="flex justify-center">
+            {!selectedLead && !redialNumberSelected && <div className="flex justify-center">
               <button type="button" onClick={() => setNumber((current) => current.slice(0, -1))} disabled={!number || call.isPending || cooldown > 0} className="rounded-lg px-4 py-2 text-sm font-semibold text-on-surface-variant hover:bg-surface-container disabled:opacity-40">⌫ Backspace</button>
             </div>}
           </>}
@@ -143,7 +137,7 @@ export const Dialer = () => {
             <span className="material-symbols-outlined text-primary" aria-hidden="true">headset_mic</span>
             <p className="text-sm text-on-surface-variant">Keep your {providerName} agent phone ready.</p>
           </div>}
-          <button type="button" onClick={handleCall} disabled={!session.data?.canCall || (useBrowserPhone && !audioReady) || !number.trim() || (isEmployee && !selectedLead) || !!(leadId && !directLead.data) || callIsConnected || audioBusy || call.isPending || call.isSuccess || call.isError || cooldown > 0} className="flex w-full items-center justify-center gap-2 rounded-xl bg-primary px-5 py-3 text-base font-bold text-on-primary disabled:opacity-50 disabled:cursor-not-allowed"><span className="material-symbols-outlined" aria-hidden="true">call</span>{call.isPending ? "Calling…" : "Call now"}</button>
+          <button type="button" onClick={handleCall} disabled={!session.data?.canCall || (useBrowserPhone && !audioReady) || !number.trim() || !!(leadId && !directLead.data) || callIsConnected || audioBusy || call.isPending || call.isSuccess || call.isError || cooldown > 0} className="flex w-full items-center justify-center gap-2 rounded-xl bg-primary px-5 py-3 text-base font-bold text-on-primary disabled:opacity-50 disabled:cursor-not-allowed"><span className="material-symbols-outlined" aria-hidden="true">call</span>{call.isPending ? "Calling…" : "Call now"}</button>
         </>}
         {call.isSuccess && !activeCall && <div role="status" className="rounded-xl bg-emerald-500/10 p-4 text-sm text-emerald-800">{useBrowserPhone ? "Call requested. Answer in CRM when your line rings." : call.data.message}</div>}
         {call.isError && <div role="alert" className="rounded-xl bg-rose-500/10 p-4 text-sm text-rose-700">{dialixaError(call.error)}</div>}
@@ -157,7 +151,6 @@ export const Dialer = () => {
     </div>
     <RecentCallLogsTable limit={10} onRedial={(phone, redialLeadId) => {
       if (call.isPending || cooldown > 0) return;
-      if (isEmployee && !redialLeadId) { setNotice("Choose an assigned CRM lead before redialling this number."); return; }
       setActiveLead(null);
       setNumber(phone);
       setRedialNumberSelected(!redialLeadId);
