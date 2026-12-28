@@ -143,7 +143,7 @@ export const Dialer = () => {
           </div>}
           <button type="button" onClick={handleCall} disabled={!session.data?.canCall || (useBrowserPhone && !audioReady) || !number.trim() || !!(leadId && !directLead.data) || callIsConnected || audioBusy || call.isPending || call.isSuccess || call.isError || cooldown > 0} className="flex w-full items-center justify-center gap-2 rounded-xl bg-primary px-5 py-3 text-base font-bold text-on-primary disabled:opacity-50 disabled:cursor-not-allowed"><span className="material-symbols-outlined" aria-hidden="true">call</span>{call.isPending ? "Calling…" : "Call now"}</button>
         </>}
-        {call.isSuccess && !activeCall && <div role="status" className="rounded-xl bg-emerald-500/10 p-4 text-sm text-emerald-800">{useBrowserPhone ? "Call requested. Answer in CRM when your line rings." : call.data.message}</div>}
+        {call.isSuccess && !activeCall && <div role="status" className="rounded-xl bg-emerald-500/10 p-4 text-sm text-emerald-800">{useBrowserPhone ? "Outgoing call requested. Dealquix will connect your browser line automatically." : call.data.message}</div>}
         {call.isError && <div role="alert" className="rounded-xl bg-rose-500/10 p-4 text-sm text-rose-700">{dialixaError(call.error)}</div>}
         {(call.isSuccess || call.isError) && <button type="button" disabled={cooldown > 0 || call.isPending || callIsConnected} onClick={startNewRequest} className="text-sm font-semibold text-primary underline disabled:opacity-50">{cooldown > 0 ? `New request available in ${cooldown}s` : call.isError ? "I checked my softphone · start a new request" : "Start a new call request"}</button>}
         {notice && <p role="alert" className="text-sm text-rose-600">{notice}</p>}
