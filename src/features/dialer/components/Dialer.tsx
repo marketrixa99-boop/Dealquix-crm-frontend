@@ -128,7 +128,7 @@ export const Dialer = () => {
               <button type="button" onClick={() => setNumber((current) => current.slice(0, -1))} disabled={!number || call.isPending || cooldown > 0} className="rounded-lg px-4 py-2 text-sm font-semibold text-on-surface-variant hover:bg-surface-container disabled:opacity-40">⌫ Backspace</button>
             </div>}
           </>}
-          {!isEmployee && redialNumberSelected && !selectedLead && <button type="button" disabled={call.isPending || cooldown > 0} onClick={() => {
+          {redialNumberSelected && !selectedLead && <button type="button" disabled={call.isPending || cooldown > 0} onClick={() => {
             setNumber("");
             setRedialNumberSelected(false);
             startNewRequest();
