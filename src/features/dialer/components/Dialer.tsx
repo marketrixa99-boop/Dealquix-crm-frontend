@@ -18,6 +18,7 @@ export const Dialer = () => {
   const directLead = useLead(leadId || undefined);
   const activeLead = useCallStore((s) => s.activeLead);
   const setActiveLead = useCallStore((s) => s.setActiveLead);
+  const setOutgoingCallPending = useCallStore((s) => s.setOutgoingCallPending);
   const selectedLead = leadId ? directLead.data : activeLead;
   const canManage = user?.role === "head" || user?.role === "admin";
   const queryClient = useQueryClient();
@@ -80,12 +81,15 @@ export const Dialer = () => {
     }
     if (inFlight.current || (useBrowserPhone && !audioReady) || cooldown > 0 || callIsConnected || audioBusy || call.isSuccess || call.isError) return;
     inFlight.current = true;
+    setOutgoingCallPending(true);
+    window.setTimeout(() => setOutgoingCallPending(false), 45000);
     setNotice("");
     try {
       const response = await call.mutateAsync({ requestId: requestId.current, ...(selectedLead ? { leadId: selectedLead._id } : { number }) });
       setCooldown(response.cooldownSeconds);
       await queryClient.invalidateQueries({ queryKey: dialerKeys.all });
     } catch {
+      setOutgoingCallPending(false);
       // Retain the request ID on all failures; never auto-retry an ambiguous call.
       await queryClient.invalidateQueries({ queryKey: dialerKeys.all });
     } finally { inFlight.current = false; }
