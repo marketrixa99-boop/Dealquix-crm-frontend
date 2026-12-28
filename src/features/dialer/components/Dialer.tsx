@@ -19,7 +19,6 @@ export const Dialer = () => {
   const activeLead = useCallStore((s) => s.activeLead);
   const setActiveLead = useCallStore((s) => s.setActiveLead);
   const selectedLead = leadId ? directLead.data : activeLead;
-  const isEmployee = user?.role === "employee";
   const canManage = user?.role === "head" || user?.role === "admin";
   const queryClient = useQueryClient();
   const session = useQuery({ queryKey: ["dialixa", "session", user?._id], queryFn: dialixaApi.session, retry: false });
@@ -117,7 +116,7 @@ export const Dialer = () => {
             <label className="block space-y-2 text-sm font-semibold">{selectedLead ? `Customer · ${selectedLead.name}` : "Customer phone number"}
               <div className="flex items-center gap-2 rounded-xl border border-outline-variant/40 bg-surface-container-low px-4 py-3 focus-within:border-primary">
                 <input aria-label="Customer phone number" type="tel" inputMode="tel" value={selectedLead || redialNumberSelected ? maskPhoneNumber(number) : number} readOnly={!!selectedLead || redialNumberSelected} disabled={call.isPending || cooldown > 0} onChange={(e) => { setNumber(e.target.value.replace(/[^0-9+]/g, "")); if (!call.isError && !call.isSuccess) requestId.current = crypto.randomUUID(); }} placeholder="Enter 10-digit phone number or select a CRM lead" className="min-w-0 flex-1 bg-transparent text-xl font-mono outline-none read-only:opacity-75" />
-                {!selectedLead && !isEmployee && !redialNumberSelected && number && <button type="button" aria-label="Clear number" onClick={clearDialedNumber} className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-on-surface-variant hover:bg-surface-container">×</button>}
+                {!selectedLead && !redialNumberSelected && number && <button type="button" aria-label="Clear number" onClick={clearDialedNumber} className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-on-surface-variant hover:bg-surface-container">×</button>}
               </div>
             </label>
             {!selectedLead && !redialNumberSelected && <div className="mx-auto grid w-full max-w-[300px] grid-cols-3 gap-2" aria-label="Phone keypad">
@@ -152,7 +151,6 @@ export const Dialer = () => {
     </div>
     <RecentCallLogsTable limit={10} onRedial={(phone, redialLeadId) => {
       if (call.isPending || cooldown > 0) return;
-      if (isEmployee && !redialLeadId) { setNotice("Choose an assigned CRM lead before redialling this number."); return; }
       setActiveLead(null);
       setNumber(phone);
       setRedialNumberSelected(!redialLeadId);
