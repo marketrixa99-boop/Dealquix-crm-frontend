@@ -66,7 +66,7 @@ const DailyReportReminder = () => {
       role="status"
       aria-label={`${title}. ${formatRemaining(remaining)} left. Open the form.`}
       className={`group fixed right-4 z-50 flex h-14 w-14 items-center justify-center rounded-full shadow-xl ring-4 transition-all duration-200 hover:scale-110 hover:shadow-2xl focus-visible:scale-110 focus-visible:outline-none sm:right-6 ${
-        callBarVisible ? "bottom-28" : "bottom-6"
+        callBarVisible ? "bottom-[calc(9.5rem+env(safe-area-inset-bottom))]" : "bottom-[calc(5.5rem+env(safe-area-inset-bottom))]"
       } ${
         isLate
           ? "bg-amber-600 text-white ring-amber-200 hover:bg-amber-500"

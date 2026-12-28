@@ -61,11 +61,11 @@ export const dialixaApi = {
     (await apiClient.post<ApiEnvelope<SipConfigurationStatus>>("/dialer/sip-configuration/verify", {}, { timeout: 10000 })).data.data,
   deleteSipConfiguration: async () => (await apiClient.delete("/dialer/sip-configuration")).data,
   browserPhone: async () => (await apiClient.get<ApiEnvelope<{
-    username: string; password: string; aor: string; websocket: string; iceServers?: RTCIceServer[];
-  }>>("/dialer/browser-phone", { timeout: 10000 })).data.data,
+    username: string; password: string; aor: string; websocket: string; iceServers?: RTCIceServer[]; source?: "provider" | "stored";
+  }>>("/dialer/browser-phone", { timeout: 25000 })).data.data,
   employeeBrowserPhone: async (input: { email: string; password: string }) =>
     (await apiClient.post<ApiEnvelope<{
-      username: string; password: string; aor: string; websocket: string; iceServers?: RTCIceServer[];
+      username: string; password: string; aor: string; websocket: string; iceServers?: RTCIceServer[]; source?: "provider" | "stored";
     }>>("/dialer/employee-browser-phone", input, { timeout: 30000 })).data.data,
   liveCall: async () => (await apiClient.get<ApiEnvelope<LiveDialerCall | null>>("/dialer/live-call", { timeout: 9000 })).data.data,
   call: async (input: { requestId: string; leadId?: string; number?: string }) =>

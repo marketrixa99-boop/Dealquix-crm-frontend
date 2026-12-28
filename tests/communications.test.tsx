@@ -1,0 +1,252 @@
+import { StrictMode } from "react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { MemoryRouter } from "react-router";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { BrowserPhone } from "@/features/dialer/components/BrowserPhone";
+import { PhoneWorkspace } from "@/features/dialer/components/PhoneWorkspace";
+import TeamChat from "@/features/teamChat/TeamChat";
+import CommunicationsHub from "@/features/teamChat/CommunicationsHub";
+import { dialixaApi } from "@/services/dialixaApi";
+import { apiClient } from "@/services/apiClient";
+import { useAuthStore } from "@/store/auth.store";
+import { useCallStore } from "@/store/call.store";
+import { useCommunicationsStore } from "@/store/communications.store";
+
+const sip = vi.hoisted(() => ({ phones: [] as any[], registerError: null as Error | null, register: true }));
+vi.mock("sip.js", () => ({ Web: { SimpleUser: class {
+  delegate: any;
+  session: object | undefined;
+  muted = false;
+  track = { enabled: true, stop: vi.fn() };
+  localMediaStream = { getTracks: () => [this.track] };
+  connect = vi.fn(async () => {});
+  disconnect = vi.fn(async () => {});
+  register = vi.fn(async () => {
+    if (sip.registerError) throw sip.registerError;
+    if (sip.register) this.delegate.onRegistered();
+  });
+  answer = vi.fn(async () => { this.delegate.onCallAnswered(); });
+  hangup = vi.fn(async () => { this.session = undefined; this.delegate.onCallHangup(); });
+  decline = vi.fn(async () => { this.session = undefined; this.delegate.onCallHangup(); });
+  mute = vi.fn(() => { this.muted = true; this.track.enabled = false; });
+  unmute = vi.fn(() => { this.muted = false; this.track.enabled = true; });
+  isMuted = () => this.muted;
+  constructor(public websocket: string, public options: any) { this.delegate = options.delegate; sip.phones.push(this); }
+} } }));
+
+const owner = "507f1f77bcf86cd799439011", branch = "507f1f77bcf86cd799439012";
+const settings = { username: "test-agent", password: "test-only", aor: "sip:test-agent@example.test", websocket: "wss://sip.example.test/ws", iceServers: [{ urls: "stun:stun.example.test" }], source: "provider" as const };
+const deferred = <T,>() => { let resolve!: (v: T) => void, reject!: (e: Error) => void; const promise = new Promise<T>((yes, no) => { resolve = yes; reject = no; }); return { promise, resolve, reject }; };
+let query: QueryClient;
+let permissionTrack: { stop: ReturnType<typeof vi.fn> };
+let getUserMedia: ReturnType<typeof vi.fn>;
+function mount(content = <BrowserPhone ownerId={owner} onDialerPage embedded compact />, strict = false) {
+  const tree = <QueryClientProvider client={query}><MemoryRouter>{content}</MemoryRouter></QueryClientProvider>;
+  return render(strict ? <StrictMode>{tree}</StrictMode> : tree);
+}
+async function ready() { await screen.findByText("Browser audio ready"); return sip.phones.at(-1); }
+function incoming(phone: any) { act(() => { phone.session = { id: crypto.randomUUID() }; phone.delegate.onCallReceived(); }); }
+async function connected(phone: any) {
+  incoming(phone);
+  fireEvent.click(screen.getByRole("button", { name: "Answer", exact: true }));
+  await screen.findByRole("button", { name: "Mute", exact: true });
+}
+beforeEach(() => {
+  sip.phones.length = 0; sip.register = true; sip.registerError = null;
+  query = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0, staleTime: Infinity }, mutations: { retry: false } } });
+  query.setQueryData(["permissions"], { employee: ["call:initiate", "call_log:view"] });
+  useAuthStore.setState({ user: { _id: owner, name: "Test agent", email: "test@example.test", role: "employee", branches: [branch], createdAt: "", updatedAt: "" }, accessToken: "test-only" });
+  useCallStore.setState({ browserPhone: null, activeLead: null, outgoingCallPending: false });
+  useCommunicationsStore.setState({ panel: null, lastPanel: "dialer" });
+  Object.defineProperty(Element.prototype, "scrollIntoView", { configurable: true, value: vi.fn() });
+  permissionTrack = { stop: vi.fn() };
+  getUserMedia = vi.fn(async () => ({ getTracks: () => [permissionTrack] }));
+  Object.defineProperty(navigator, "mediaDevices", { configurable: true, value: { getUserMedia } });
+  vi.stubGlobal("RTCPeerConnection", class {});
+  vi.spyOn(HTMLMediaElement.prototype, "play").mockResolvedValue();
+  vi.spyOn(HTMLMediaElement.prototype, "pause").mockImplementation(() => {});
+  vi.spyOn(dialixaApi, "browserPhone").mockResolvedValue(settings);
+  vi.spyOn(dialixaApi, "verifySipConfiguration").mockResolvedValue({} as any);
+  vi.spyOn(dialixaApi, "session").mockResolvedValue({ provider: "9ance", configured: true, enabled: true, extension: "Assigned", canCall: true, browserPhone: true, cooldownSeconds: 0 });
+  vi.spyOn(dialixaApi, "liveCall").mockResolvedValue(null);
+  vi.spyOn(dialixaApi, "call").mockResolvedValue({ accepted: true, status: "requested", number: "9876543210", message: "Call requested", cooldownSeconds: 0 });
+  // No test may use an actual server or customer phone.
+  vi.spyOn(apiClient, "get").mockImplementation(async (url) => {
+    if (url === "/team-chat/branches") return { data: { data: [{ _id: branch, name: "Test branch" }] } } as any;
+    if (String(url).includes("/messages")) return { data: { data: { rows: [], nextBefore: null } } } as any;
+    if (url === "/dialer/logs") return { data: { success: true, data: [] } } as any;
+    throw new Error(`Unexpected API read: ${url}`);
+  });
+  vi.spyOn(apiClient, "post").mockRejectedValue(new Error("Unexpected API write"));
+});
+afterEach(() => { cleanup(); query.clear(); vi.useRealTimers(); vi.unstubAllGlobals(); });
+
+describe("9ance browser call controls", () => {
+  it("registers under StrictMode and passes provider ICE settings without requiring manual SIP verification", async () => {
+    mount(undefined, true);
+    const phone = await ready();
+    expect(sip.phones).toHaveLength(1);
+    expect(phone.register).toHaveBeenCalledOnce();
+    expect(phone.options.userAgentOptions.sessionDescriptionHandlerFactoryOptions.peerConnectionConfiguration.iceServers).toEqual(settings.iceServers);
+    expect(permissionTrack.stop).toHaveBeenCalled();
+    expect(dialixaApi.verifySipConfiguration).not.toHaveBeenCalled();
+    expect(useCallStore.getState().browserPhone).toEqual({ ownerId: owner, ready: true, busy: false });
+  });
+  it("answers once, mutes and unmutes the microphone, and ends only after SIP confirmation", async () => {
+    mount(); const phone = await ready(); await connected(phone);
+    expect(phone.answer).toHaveBeenCalledOnce();
+    fireEvent.click(screen.getByRole("button", { name: "Mute", exact: true }));
+    expect(phone.track.enabled).toBe(false);
+    expect(screen.getByRole("button", { name: "Unmute" }).getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(screen.getByRole("button", { name: "Unmute" }));
+    expect(phone.track.enabled).toBe(true);
+    const pending = deferred<void>(); phone.hangup.mockReturnValueOnce(pending.promise);
+    fireEvent.click(screen.getByRole("button", { name: "End", exact: true }));
+    expect(screen.getByRole("button", { name: "Ending…" }).hasAttribute("disabled")).toBe(true);
+    expect(useCallStore.getState().browserPhone?.busy).toBe(true);
+    await act(async () => { phone.delegate.onCallHangup(); pending.resolve(); });
+    expect(useCallStore.getState().browserPhone?.busy).toBe(false);
+    expect(screen.getByText("Call ended.")).toBeTruthy();
+    expect(phone.hangup).toHaveBeenCalledOnce();
+  });
+  it("declines an unanswered incoming call", async () => {
+    mount(); const phone = await ready(); incoming(phone);
+    fireEvent.click(screen.getByRole("button", { name: "Decline" }));
+    await screen.findByText("Call ended.");
+    expect(phone.decline).toHaveBeenCalledOnce(); expect(phone.hangup).not.toHaveBeenCalled();
+  });
+  it("preserves the active call during registration renewal", async () => {
+    mount(); const phone = await ready(); await connected(phone);
+    act(() => phone.delegate.onRegistered());
+    expect(screen.getByRole("button", { name: "Mute", exact: true })).toBeTruthy();
+    expect(useCallStore.getState().browserPhone?.busy).toBe(true);
+  });
+  it("reports mute failures without falsely changing the button or microphone", async () => {
+    mount(); const phone = await ready(); await connected(phone);
+    phone.mute.mockImplementationOnce(() => { throw new Error("track failure"); });
+    fireEvent.click(screen.getByRole("button", { name: "Mute", exact: true }));
+    expect(screen.getByRole("alert").textContent).toContain("Could not change microphone mute");
+    expect(phone.track.enabled).toBe(true);
+    expect(screen.getByRole("button", { name: "Mute", exact: true }).getAttribute("aria-pressed")).toBe("false");
+  });
+  it("recovers from answer and end failures without pretending the call ended", async () => {
+    mount(); const phone = await ready(); incoming(phone);
+    phone.answer.mockRejectedValueOnce(new Error("permission denied"));
+    fireEvent.click(screen.getByRole("button", { name: "Answer", exact: true }));
+    await screen.findByText(/Could not answer the call/);
+    fireEvent.click(screen.getByRole("button", { name: "Answer", exact: true }));
+    await screen.findByRole("button", { name: "Mute", exact: true });
+    phone.hangup.mockRejectedValueOnce(new Error("connection failure"));
+    fireEvent.click(screen.getByRole("button", { name: "End", exact: true }));
+    await screen.findByText("Could not end the call. Check your connection and try again.");
+    expect(useCallStore.getState().browserPhone?.busy).toBe(true);
+    expect(screen.getByRole("button", { name: "End", exact: true }).hasAttribute("disabled")).toBe(false);
+  });
+  it("ignores a delayed answer rejection after the remote party has hung up", async () => {
+    mount(); const phone = await ready(); incoming(phone);
+    const pending = deferred<void>(); phone.answer.mockReturnValueOnce(pending.promise);
+    fireEvent.click(screen.getByRole("button", { name: "Answer", exact: true }));
+    await act(async () => { phone.delegate.onCallHangup(); pending.reject(new Error("late failure")); });
+    expect(screen.queryByText(/Could not answer the call/)).toBeNull();
+    expect(useCallStore.getState().browserPhone?.busy).toBe(false);
+  });
+  it("offers a user gesture when the browser blocks audio playback", async () => {
+    vi.mocked(HTMLMediaElement.prototype.play).mockRejectedValueOnce(new Error("autoplay blocked"));
+    mount(); const phone = await ready(); await connected(phone);
+    fireEvent.click(await screen.findByRole("button", { name: "Play call audio" }));
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Play call audio" })).toBeNull());
+  });
+  it("stops microphone tracks on transport loss and ignores events from the old client", async () => {
+    mount(); const phone = await ready(); await connected(phone);
+    act(() => phone.delegate.onServerDisconnect());
+    expect(phone.track.stop).toHaveBeenCalledOnce();
+    expect(useCallStore.getState().browserPhone?.ready).toBe(false);
+    fireEvent.click(screen.getByRole("button", { name: "Connect audio" }));
+    const next = await ready(); expect(next).not.toBe(phone);
+    act(() => phone.delegate.onCallReceived());
+    expect(useCallStore.getState().browserPhone?.busy).toBe(false);
+  });
+  it("reports denied microphone access without creating a SIP client", async () => {
+    getUserMedia.mockRejectedValueOnce(new Error("permission denied"));
+    mount(); await screen.findByText(/Allow microphone access/);
+    expect(sip.phones).toHaveLength(0); expect(dialixaApi.browserPhone).not.toHaveBeenCalled();
+  });
+  it("reports rejected registration and allows a controlled reconnect", async () => {
+    sip.registerError = new Error("registration rejected");
+    mount(); await screen.findByText(/9ance did not complete audio registration/);
+    expect(useCallStore.getState().browserPhone?.ready).toBe(false);
+    sip.registerError = null;
+    fireEvent.click(screen.getByRole("button", { name: "Connect audio" }));
+    await ready(); expect(sip.phones).toHaveLength(2);
+  });
+  it("cancels a pending configuration fetch on unmount and never creates a stale SIP client", async () => {
+    const pending = deferred<typeof settings>(); vi.mocked(dialixaApi.browserPhone).mockReturnValue(pending.promise);
+    const view = mount();
+    await waitFor(() => expect(dialixaApi.browserPhone).toHaveBeenCalledOnce());
+    view.unmount(); await act(async () => pending.resolve(settings));
+    expect(sip.phones).toHaveLength(0); expect(useCallStore.getState().browserPhone).toBeNull();
+  });
+  it("times out an unconfirmed registration instead of enabling calls", async () => {
+    vi.useFakeTimers(); sip.register = false;
+    mount(); await act(async () => { await vi.advanceTimersByTimeAsync(1); });
+    await act(async () => { await vi.advanceTimersByTimeAsync(15000); });
+    expect(screen.getByText(/did not confirm audio registration/)).toBeTruthy();
+    expect(useCallStore.getState().browserPhone?.ready).toBe(false);
+  });
+});
+
+describe("combined calls and team chat", () => {
+  const workspace = <><TeamChat /><CommunicationsHub /><PhoneWorkspace ownerId={owner} /></>;
+  it("keeps one SIP client while calling, answering, muting, chatting, expanding and ending", async () => {
+    let rows: any[] = [];
+    vi.mocked(apiClient.get).mockImplementation(async (url) => ({ data: { success: true, data: String(url).endsWith("/branches") ? [{ _id: branch, name: "Test branch" }] : String(url).includes("/messages") ? { rows, nextBefore: null } : [] } }) as any);
+    vi.mocked(apiClient.post).mockImplementation(async (_url, body: any) => {
+      const row = { _id: "message-1", ...body, sender: { _id: owner, name: "Test agent" }, createdAt: new Date().toISOString() };
+      rows = [...rows, row]; return { data: { success: true, data: row } } as any;
+    });
+    mount(workspace);
+    fireEvent.click(screen.getByRole("button", { name: "Open calls and chat" }));
+    const phone = await ready();
+    fireEvent.change(screen.getByLabelText("Customer phone number"), { target: { value: "9876543210" } });
+    fireEvent.click(screen.getByRole("button", { name: "Call customer" }));
+    await waitFor(() => expect(dialixaApi.call).toHaveBeenCalledOnce());
+    expect(vi.mocked(dialixaApi.call).mock.calls[0][0]).toEqual({ number: "9876543210", requestId: expect.any(String) });
+    incoming(phone);
+    await screen.findByRole("button", { name: "Mute", exact: true });
+    expect(phone.answer).toHaveBeenCalledOnce();
+    expect(useCallStore.getState().outgoingCallPending).toBe(false);
+    fireEvent.click(screen.getByRole("button", { name: "Mute", exact: true }));
+    fireEvent.click(screen.getByRole("button", { name: "Team chat", exact: true }));
+    const draft = await screen.findByLabelText("Message to branch");
+    fireEvent.change(draft, { target: { value: "Test message during a call" } });
+    fireEvent.click(screen.getByRole("button", { name: "Calls", exact: true }));
+    expect(phone.track.enabled).toBe(false);
+    expect(screen.getByRole("button", { name: "Unmute" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Team chat", exact: true }));
+    expect((screen.getByLabelText("Message to branch") as HTMLTextAreaElement).value).toBe("Test message during a call");
+    fireEvent.click(screen.getByRole("button", { name: "Send", exact: true }));
+    await screen.findByText("Test message during a call");
+    expect(apiClient.post).toHaveBeenCalledOnce();
+    expect(phone.disconnect).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Calls", exact: true }));
+    fireEvent.click(screen.getByRole("link", { name: "Open full dialer" }));
+    expect(sip.phones).toHaveLength(1);
+    expect(screen.getByRole("button", { name: "Unmute" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "End", exact: true }));
+    await screen.findByText("Call ended.");
+    expect(useCallStore.getState().browserPhone?.busy).toBe(false);
+  });
+  it("retries an unconfirmed chat send with the same idempotency ID", async () => {
+    vi.mocked(apiClient.post).mockRejectedValueOnce(new Error("network lost")).mockResolvedValueOnce({ data: { success: true, data: {} } } as any);
+    mount(workspace);
+    act(() => useCommunicationsStore.getState().setPanel("chat"));
+    fireEvent.change(await screen.findByLabelText("Message to branch"), { target: { value: "Safe retry" } });
+    fireEvent.click(screen.getByRole("button", { name: "Send", exact: true }));
+    fireEvent.click(await screen.findByRole("button", { name: "Retry sending" }));
+    await waitFor(() => expect(apiClient.post).toHaveBeenCalledTimes(2));
+    const [first, second] = vi.mocked(apiClient.post).mock.calls;
+    expect(first[1]).toEqual(second[1]);
+    expect((first[1] as any).clientMessageId).toMatch(/^[0-9a-f-]{36}$/);
+  });
+});
