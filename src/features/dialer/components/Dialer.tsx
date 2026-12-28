@@ -123,7 +123,7 @@ export const Dialer = ({ compact = false, visible = true }: { compact?: boolean;
       <div><h1 className="text-2xl font-bold tracking-tight">Dialer</h1><p className="mt-1 text-sm text-on-surface-variant">Call customers and keep your conversations connected to the CRM.</p></div>
       <Link to="/dialer/history" className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-outline-variant/40 bg-surface-container-lowest px-4 text-sm font-semibold text-primary hover:bg-surface-container-low"><History size={16} />Call history</Link>
     </div>}
-    {activeCall && <div className={compact ? "px-5 pt-4" : ""}><ActiveCallPanel key={activeCall.id} call={activeCall} receivedAt={liveCall.dataUpdatedAt} name={activeCall.leadId === selectedLead?._id ? selectedLead?.name : undefined} onDismiss={() => setDismissedCallId(activeCall.id)} stale={liveCall.isError} /></div>}
+    {activeCall && <div className={compact ? "px-5 pt-3" : ""}><ActiveCallPanel compact={compact} key={activeCall.id} call={activeCall} receivedAt={liveCall.dataUpdatedAt} name={activeCall.leadId === selectedLead?._id ? selectedLead?.name : undefined} onDismiss={() => setDismissedCallId(activeCall.id)} stale={liveCall.isError} /></div>}
     <div className={compact ? "" : "grid items-start gap-6 lg:grid-cols-[minmax(320px,420px)_1fr]"}>
       <section className={compact ? "" : "overflow-hidden rounded-2xl border border-outline-variant/30 bg-surface-container-lowest shadow-sm"} aria-label="Customer dialer">
         {compact ? <div className="mx-5 mt-3 grid grid-cols-2 gap-1 rounded-xl bg-surface-container-low p-1" aria-label="Dialer views">
