@@ -17,6 +17,7 @@ export function BrowserPhone({ ownerId, onDialerPage }: { ownerId: string; onDia
 
   const onCall = state === "incoming" || state === "answering" || state === "connected";
   const setBrowserPhone = useCallStore((s) => s.setBrowserPhone);
+  const setOutgoingCallPending = useCallStore((s) => s.setOutgoingCallPending);
 
   useEffect(() => {
     setBrowserPhone({ ownerId, ready: state === "ready" || onCall, busy: onCall });
@@ -111,17 +112,34 @@ export function BrowserPhone({ ownerId, onDialerPage }: { ownerId: string; onDia
           onCallReceived: () => {
             if (!isCurrent()) return;
             console.info("[Dealquix SIP] Call offer received by browser dialer.");
+            const isOutgoingAgentLeg = useCallStore.getState().outgoingCallPending;
+            if (isOutgoingAgentLeg) {
+              console.info("[Dealquix SIP] Auto-answering agent leg for CRM-initiated outgoing call.");
+              setState("answering");
+              setNotice("");
+              void client.current?.answer().catch((error) => {
+                if (!isCurrent()) return;
+                setOutgoingCallPending(false);
+                const detail = error instanceof Error ? error.message : String(error);
+                console.error("[Dealquix SIP] Automatic outgoing-leg answer failed:", detail);
+                setState("incoming");
+                setNotice(`Automatic connection failed: ${detail}. You can answer manually.`);
+              });
+              return;
+            }
             setState("incoming");
           },
           onCallAnswered: () => {
             if (!isCurrent()) return;
             console.info("[Dealquix SIP] Browser dialer reports call answered.");
+            setOutgoingCallPending(false);
             setState("connected");
           },
           onCallHangup: () => {
             if (!isCurrent()) return;
             console.info("[Dealquix SIP] Call ended by the SIP session.");
             setMuted(false);
+            setOutgoingCallPending(false);
             setState("ready");
             setNotice("The SIP call ended. Your line is still registered. If the lead answered but the call ended, check the 9ance call record for the hangup reason.");
           },
