@@ -27,6 +27,7 @@ vi.mock("sip.js", () => ({ Web: { SimpleUser: class {
     if (sip.register) this.delegate.onRegistered();
   });
   call = vi.fn(async (_target: string, _options: any, _invite: any) => { this.session = {}; });
+  sendDTMF = vi.fn(async () => {});
   answer = vi.fn(async () => { this.delegate.onCallAnswered(); });
   hangup = vi.fn(async () => { this.session = undefined; this.delegate.onCallHangup(); });
   decline = vi.fn(async () => { this.session = undefined; this.delegate.onCallHangup(); });
@@ -70,6 +71,7 @@ beforeEach(() => {
   vi.spyOn(dialixaApi, "browserPhone").mockResolvedValue(settings);
   vi.spyOn(dialixaApi, "verifySipConfiguration").mockResolvedValue({} as any);
   vi.spyOn(dialixaApi, "session").mockResolvedValue({ provider: "9ance", configured: true, enabled: true, extension: "Assigned", canCall: true, browserPhone: true, cooldownSeconds: 0 });
+  vi.spyOn(dialixaApi, "agentReady").mockResolvedValue();
   vi.spyOn(dialixaApi, "saveBrowserCall").mockResolvedValue();
   vi.spyOn(dialixaApi, "liveCall").mockResolvedValue(null);
   vi.spyOn(dialixaApi, "call").mockResolvedValue({ accepted: true, status: "requested", number: "9876543210", message: "Call requested", cooldownSeconds: 0 });
@@ -82,7 +84,12 @@ beforeEach(() => {
   });
   vi.spyOn(apiClient, "post").mockRejectedValue(new Error("Unexpected API write"));
 });
-afterEach(() => { cleanup(); query.clear(); vi.useRealTimers(); vi.unstubAllGlobals(); });
+afterEach(async () => {
+  cleanup(); query.clear(); vi.useRealTimers();
+  // Finished calls are saved just after hangup; let that happen before the next test.
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  vi.unstubAllGlobals();
+});
 
 describe("9ance browser call controls", () => {
   it("registers under StrictMode and passes provider ICE settings without requiring manual SIP verification", async () => {
@@ -200,6 +207,111 @@ describe("9ance browser call controls", () => {
     await act(async () => { await vi.advanceTimersByTimeAsync(15000); });
     expect(screen.getByText(/did not confirm audio registration/)).toBeTruthy();
     expect(useCallStore.getState().browserPhone?.ready).toBe(false);
+  });
+});
+
+describe("incoming calls", () => {
+  const micPermission = (state: string) => Object.defineProperty(navigator, "permissions", { configurable: true, value: { query: vi.fn(async () => ({ state })) } });
+  afterEach(() => { Reflect.deleteProperty(navigator, "permissions"); });
+  const closedDialer = <BrowserPhone ownerId={owner} onDialerPage={false} embedded compact />;
+  it("goes online with the dialer closed when the microphone is already allowed", async () => {
+    micPermission("granted"); mount(closedDialer); await ready();
+    expect(sip.phones).toHaveLength(1);
+  });
+  it("never asks for the microphone in the background", async () => {
+    micPermission("prompt"); mount(closedDialer);
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 10)); });
+    expect(getUserMedia).not.toHaveBeenCalled(); expect(sip.phones).toHaveLength(0);
+  });
+  it("marks the agent ready once per connection, not on registration renewal", async () => {
+    mount(); const phone = await ready();
+    act(() => phone.delegate.onRegistered());
+    expect(dialixaApi.agentReady).toHaveBeenCalledOnce();
+  });
+  it("warns when 9ance does not accept the ready status", async () => {
+    vi.mocked(dialixaApi.agentReady).mockRejectedValue(new Error("rejected"));
+    mount(); await ready();
+    await screen.findByText(/may not send you incoming calls/);
+    expect(useCallStore.getState().browserPhone?.ready).toBe(true);
+  });
+  it("rings with the caller's masked number until answered, and reports a missed call", async () => {
+    const close = vi.fn(async () => {}), started = vi.fn();
+    const param = { setValueAtTime: vi.fn(), linearRampToValueAtTime: vi.fn(), value: 0 };
+    vi.stubGlobal("AudioContext", class {
+      state = "running"; currentTime = 0; destination = {}; close = close; resume = async () => {};
+      constructor() { started(); }
+      createGain = () => ({ connect: vi.fn(), gain: param });
+      createOscillator = () => ({ connect: vi.fn(), start: vi.fn(), stop: vi.fn(), frequency: { value: 0 } });
+    });
+    mount(); const phone = await ready();
+    const ring = () => act(() => { phone.session = { remoteIdentity: { uri: { user: "919876543210" } } }; phone.delegate.onCallReceived(); });
+    ring();
+    expect(screen.getByText("Incoming call · •••• 3210")).toBeTruthy();
+    expect(started).toHaveBeenCalledOnce(); expect(close).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Answer", exact: true }));
+    await screen.findByRole("button", { name: "Mute", exact: true });
+    expect(close).toHaveBeenCalledOnce();
+    act(() => phone.delegate.onCallHangup());
+    ring(); act(() => phone.delegate.onCallHangup());
+    expect(screen.getByText("Missed incoming call.")).toBeTruthy();
+    expect(close).toHaveBeenCalledTimes(2);
+  });
+  const ringFrom = (phone: any, user = "919876543210") => act(() => { phone.session = { delegate: { onInfo: "kept" }, remoteIdentity: { uri: { user } } }; phone.delegate.onCallReceived(); });
+  const reports = () => vi.mocked(dialixaApi.saveBrowserCall).mock.calls.map(([, body]) => body);
+  it("saves answered, missed and declined incoming calls", async () => {
+    mount(); const phone = await ready();
+    ringFrom(phone);
+    expect(reports()).toHaveLength(0);
+    fireEvent.click(screen.getByRole("button", { name: "Answer", exact: true }));
+    await screen.findByRole("button", { name: "Mute", exact: true });
+    act(() => phone.delegate.onCallHangup());
+    await waitFor(() => expect(reports()).toHaveLength(2));
+    expect(reports()[1]).toMatchObject({ direction: "inbound", number: "919876543210", status: "ended" });
+    ringFrom(phone); act(() => phone.delegate.onCallHangup());
+    await waitFor(() => expect(reports().at(-1)).toMatchObject({ direction: "inbound", status: "missed" }));
+    ringFrom(phone); fireEvent.click(screen.getByRole("button", { name: "Decline" }));
+    await waitFor(() => expect(reports().at(-1)).toMatchObject({ direction: "inbound", status: "rejected" }));
+    expect(reports()).toHaveLength(4);
+  });
+  it("does not count a call that a teammate answered as missed", async () => {
+    mount(); const phone = await ready(); ringFrom(phone);
+    expect(phone.session.delegate.onInfo).toBe("kept");
+    act(() => {
+      phone.session.delegate.onCancel({ request: { getHeader: () => 'SIP;cause=200;text="Call completed elsewhere"' } });
+      phone.delegate.onCallHangup();
+    });
+    expect(screen.getByText("Answered on another line.")).toBeTruthy();
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 10)); });
+    expect(reports()).toHaveLength(0);
+  });
+  it("sends keypad tones during a call, falling back to SIP INFO", async () => {
+    mount(); const phone = await ready(); await connected(phone);
+    const sendDtmf = vi.fn(() => true);
+    phone.session = { sessionDescriptionHandler: { sendDtmf } };
+    fireEvent.click(screen.getByRole("button", { name: "Keys" }));
+    fireEvent.click(screen.getByRole("button", { name: "Send 1" }));
+    expect(sendDtmf).toHaveBeenCalledWith("1"); expect(phone.sendDTMF).not.toHaveBeenCalled();
+    sendDtmf.mockReturnValue(false);
+    fireEvent.click(screen.getByRole("button", { name: "Send #" }));
+    expect(phone.sendDTMF).toHaveBeenCalledWith("#");
+    expect(screen.getByLabelText("Keys sent").textContent).toBe("1#");
+    act(() => phone.delegate.onCallHangup());
+    expect(screen.queryByRole("group", { name: "In-call keypad" })).toBeNull();
+  });
+  it("reconnects by itself after the connection drops, and keeps trying", async () => {
+    mount(); const phone = await ready();
+    vi.useFakeTimers();
+    act(() => phone.delegate.onServerDisconnect());
+    sip.registerError = new Error("still offline");
+    await act(async () => { await vi.advanceTimersByTimeAsync(3_100); });
+    expect(sip.phones).toHaveLength(2);
+    expect(useCallStore.getState().browserPhone?.ready).toBe(false);
+    sip.registerError = null;
+    await act(async () => { await vi.advanceTimersByTimeAsync(10_100); });
+    expect(sip.phones).toHaveLength(3);
+    expect(useCallStore.getState().browserPhone?.ready).toBe(true);
+    await act(async () => { await vi.advanceTimersByTimeAsync(300_000); });
+    expect(sip.phones).toHaveLength(3);
   });
 });
 

@@ -549,6 +549,7 @@ const CallHistoryPage: React.FC = () => {
 
                     <td className="py-3.5 px-4">
                       <div className="flex flex-col gap-1 font-mono text-[11px]">
+                        {log.direction === "inbound" && <span className="font-sans text-[10px] font-bold text-primary">Incoming call</span>}
                         <div className="flex items-center gap-1.5">
                           <span className="px-1.5 py-0.2 rounded text-[9px] font-sans font-extrabold uppercase bg-surface-container-high text-on-surface-variant">
                             From
