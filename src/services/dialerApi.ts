@@ -4,6 +4,8 @@ import { apiClient } from "./apiClient";
 export interface CallLogEntry {
   _id: string;
   callId: string;
+  /** Missing on older logs, which are all outbound. */
+  direction?: "inbound" | "outbound";
   fromNumber: string;
   toNumber: string;
   callStatus: "started" | "answered" | "ended" | "missed" | "rejected" | "failed" | "requesting" | "requested" | "unknown";
@@ -29,6 +31,10 @@ export interface CallLogEntry {
     name: string;
   };
 }
+
+/** The customer's number, whichever side placed the call. */
+export const customerNumber = (call: Pick<CallLogEntry, "direction" | "fromNumber" | "toNumber">) =>
+  call.direction === "inbound" ? call.fromNumber : call.toNumber;
 
 export interface CallLogsPagination {
   total: number;

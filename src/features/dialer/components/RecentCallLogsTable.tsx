@@ -3,6 +3,7 @@ import { maskPhoneNumber } from "@/utils/maskPhoneNumber";
 import { useNavigate } from "react-router";
 import { useCallLogs } from "../hooks/useCallHistory";
 import { useAuthStore } from "@/store/auth.store";
+import { customerNumber } from "@/services/dialerApi";
 import { getSafeRecordingUrl, pauseOtherAudio } from "@/utils/dialer";
 
 interface RecentCallLogsTableProps {
@@ -114,16 +115,17 @@ export const RecentCallLogsTable = ({
                 >
                   <td className="py-3 px-3 font-medium text-on-surface">
                     <div>
-                      {log.lead?.name || maskPhoneNumber(log.toNumber) || "Unknown"}
+                      {log.lead?.name || maskPhoneNumber(customerNumber(log)) || "Unknown"}
                       {log.lead?.name && (
                         <div className="text-[10px] text-on-surface-variant">
-                          {maskPhoneNumber(log.toNumber)}
+                          {maskPhoneNumber(customerNumber(log))}
                         </div>
                       )}
                     </div>
                   </td>
                   <td className="py-3 px-3 text-on-surface-variant">
                     {log.caller?.name || "System / Auto"}
+                    {log.direction === "inbound" && <div className="text-[10px] text-primary">Incoming</div>}
                   </td>
                   <td className="py-3 px-3">
                     <span
@@ -162,7 +164,7 @@ export const RecentCallLogsTable = ({
                   <td className="py-3 px-3 text-right">
                     {onRedial && (
                       <button
-                        onClick={() => onRedial(log.toNumber, log.lead?._id)}
+                        onClick={() => onRedial(customerNumber(log), log.lead?._id)}
                         className="px-2.5 py-1 text-[11px] font-semibold text-primary border border-primary/20 rounded-md hover:bg-primary/5 transition-colors cursor-pointer"
                       >
                         Redial

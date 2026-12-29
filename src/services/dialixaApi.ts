@@ -27,6 +27,7 @@ export interface DialixaCallResult {
 }
 export interface BrowserCallReport {
   status: "started" | "answered" | "ended" | "missed" | "rejected" | "failed";
+  direction?: "inbound" | "outbound";
   number: string; leadId?: string; talkSeconds?: number; sipCode?: number;
 }
 export interface LiveDialerCall {
@@ -72,6 +73,8 @@ export const dialixaApi = {
       username: string; password: string; aor: string; websocket: string; iceServers?: RTCIceServer[]; source?: "provider" | "stored";
     }>>("/dialer/employee-browser-phone", input, { timeout: 30000 })).data.data,
   liveCall: async () => (await apiClient.get<ApiEnvelope<LiveDialerCall | null>>("/dialer/live-call", { timeout: 9000 })).data.data,
+  /** Tells 9ance this agent can take incoming calls. */
+  agentReady: async () => { await apiClient.post("/dialer/agent-ready", {}, { timeout: 15000 }); },
   saveBrowserCall: async (requestId: string, input: BrowserCallReport) => {
     await apiClient.put(`/dialer/browser-calls/${requestId}`, input, { timeout: 15000 });
   },

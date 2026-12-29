@@ -76,7 +76,9 @@ export const LeadCallHistory: React.FC<LeadCallHistoryProps> = ({ leadId }) => {
             <div key={call._id} className="py-3 text-xs space-y-1.5">
               <div className="flex justify-between items-center">
                 <span className="font-medium text-gray-700">
-                  {call.caller?.name || "Agent"} ➔ {maskPhoneNumber(call.toNumber) || "Unknown"}
+                  {call.direction === "inbound"
+                    ? `${maskPhoneNumber(call.fromNumber) || "Unknown"} ➔ ${call.caller?.name || "Agent"}`
+                    : `${call.caller?.name || "Agent"} ➔ ${maskPhoneNumber(call.toNumber) || "Unknown"}`}
                 </span>
                 {getStatusBadge(call.callStatus === "requested" ? "Request sent" : call.callStatus === "unknown" ? "Outcome unknown" : call.callStatus === "requesting" ? "Request pending" : call.callStatus)}
               </div>
