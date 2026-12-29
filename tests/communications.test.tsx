@@ -70,6 +70,7 @@ beforeEach(() => {
   vi.spyOn(dialixaApi, "browserPhone").mockResolvedValue(settings);
   vi.spyOn(dialixaApi, "verifySipConfiguration").mockResolvedValue({} as any);
   vi.spyOn(dialixaApi, "session").mockResolvedValue({ provider: "9ance", configured: true, enabled: true, extension: "Assigned", canCall: true, browserPhone: true, cooldownSeconds: 0 });
+  vi.spyOn(dialixaApi, "saveBrowserCall").mockResolvedValue();
   vi.spyOn(dialixaApi, "liveCall").mockResolvedValue(null);
   vi.spyOn(dialixaApi, "call").mockResolvedValue({ accepted: true, status: "requested", number: "9876543210", message: "Call requested", cooldownSeconds: 0 });
   // No test may use an actual server or customer phone.
@@ -222,6 +223,61 @@ describe("direct browser calls", () => {
     expect(screen.getByRole("alert").textContent).toBe("The customer is busy. (SIP 486 Busy Here)");
     dial();
     expect(phone.call).toHaveBeenCalledTimes(2);
+  });
+  const saved = () => vi.mocked(dialixaApi.saveBrowserCall).mock.calls;
+  it("saves an answered call with its lead and talk time under one ID", async () => {
+    mount(); const phone = await ready();
+    act(() => useCallStore.getState().dialFromBrowser!("9876543210", "lead-1"));
+    act(() => phone.delegate.onCallAnswered());
+    const now = Date.now(); vi.spyOn(Date, "now").mockReturnValue(now + 42_000);
+    await act(async () => { phone.delegate.onCallHangup(); await new Promise((resolve) => setTimeout(resolve, 5)); });
+    vi.mocked(Date.now).mockRestore();
+    await waitFor(() => expect(saved()).toHaveLength(3));
+    expect(saved().map(([, body]) => body.status)).toEqual(["started", "answered", "ended"]);
+    expect(saved()[2][1]).toMatchObject({ number: "9876543210", leadId: "lead-1" });
+    expect([42, 43]).toContain(saved()[2][1].talkSeconds);
+    expect(new Set(saved().map(([id]) => id)).size).toBe(1);
+  });
+  it("saves busy, unanswered, unsent and disconnected calls with the right outcome", async () => {
+    mount(); const phone = await ready();
+    const last = () => saved().at(-1)![1];
+    dial();
+    act(() => { phone.delegate.onCallHangup(); phone.call.mock.calls[0][2].requestDelegate.onReject({ message: { statusCode: 486 } }); });
+    expect(last()).toMatchObject({ status: "rejected", sipCode: 486 });
+    dial(); act(() => phone.delegate.onCallHangup());
+    await waitFor(() => expect(last().status).toBe("missed"));
+    phone.call.mockImplementationOnce(async () => { phone.delegate.onCallHangup(); throw new Error("no microphone"); });
+    await act(async () => { useCallStore.getState().dialFromBrowser!("9876543210"); });
+    await waitFor(() => expect(last().status).toBe("failed"));
+    dial(); act(() => phone.delegate.onCallAnswered());
+    act(() => phone.delegate.onServerDisconnect());
+    expect(last().status).toBe("ended");
+    // One start and one final report per call, plus one answer.
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    expect(saved()).toHaveLength(9);
+  });
+  it("keeps retrying a finished call until the CRM is reachable again", async () => {
+    mount(); const phone = await ready();
+    vi.useFakeTimers();
+    vi.mocked(dialixaApi.saveBrowserCall).mockRejectedValue(new Error("offline"));
+    dial(); act(() => phone.delegate.onCallAnswered()); act(() => phone.delegate.onCallHangup());
+    await act(async () => { await vi.advanceTimersByTimeAsync(30_000); });
+    const attempts = saved().length;
+    vi.mocked(dialixaApi.saveBrowserCall).mockResolvedValue();
+    await act(async () => { await vi.advanceTimersByTimeAsync(60_000); });
+    expect(saved()).toHaveLength(attempts + 1);
+    expect(saved().at(-1)![1].status).toBe("ended");
+    await act(async () => { await vi.advanceTimersByTimeAsync(600_000); });
+    expect(saved()).toHaveLength(attempts + 1);
+  });
+  it("saves the call when the page is closed during it", async () => {
+    const fetchMock = vi.fn(async () => ({})); vi.stubGlobal("fetch", fetchMock);
+    mount(); const phone = await ready(); dial(); act(() => phone.delegate.onCallAnswered());
+    act(() => { window.dispatchEvent(new Event("pagehide")); });
+    const [url, options] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toContain(`/dialer/browser-calls/${saved()[0][0]}`);
+    expect(options).toMatchObject({ method: "PUT", keepalive: true });
+    expect(JSON.parse(String(options.body))).toMatchObject({ status: "ended", number: "9876543210" });
   });
   it("returns to ready when the call cannot start, and never dials twice at once", async () => {
     mount(); const phone = await ready();

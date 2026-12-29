@@ -143,7 +143,7 @@ const LeadListPage = () => {
           toast.error("This lead does not have a valid 10-digit phone number.");
           return;
         }
-        useCallStore.getState().dialFromBrowser?.(number);
+        useCallStore.getState().dialFromBrowser?.(number, lead._id);
         navigate(`/dialer?leadId=${encodeURIComponent(lead._id)}`);
         return;
       }

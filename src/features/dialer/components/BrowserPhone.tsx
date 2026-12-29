@@ -5,6 +5,7 @@ import type { Web } from "sip.js";
 import { dialixaApi, dialixaError } from "@/services/dialixaApi";
 import { useCallStore } from "@/store/call.store";
 import { dialerKeys } from "../hooks/useCallHistory";
+import { trackBrowserCall } from "../browserCallLog";
 
 type PhoneState = "offline" | "connecting" | "ready" | "dialing" | "ringing" | "incoming" | "answering" | "connected";
 const isOnCall = (state: PhoneState) => ["dialing", "ringing", "incoming", "answering", "connected"].includes(state);
@@ -48,6 +49,7 @@ export function BrowserPhone({ ownerId, onDialerPage, embedded = false, compact 
   const setBrowserPhone = useCallStore((s) => s.setBrowserPhone);
   const setDialFromBrowser = useCallStore((s) => s.setDialFromBrowser);
   const aor = useRef("");
+  const callLog = useRef<ReturnType<typeof trackBrowserCall> | null>(null);
   const onCall = isOnCall(state);
   const canAnswer = () => stateRef.current === "incoming" && !endingRef.current;
 
@@ -62,6 +64,8 @@ export function BrowserPhone({ ownerId, onDialerPage, embedded = false, compact 
     const connectionVersion = generation, sessionVersion = callRevision;
     setBrowserPhone({ ownerId, ready: false, busy: false });
     return () => {
+      callLog.current?.finish();
+      callLog.current = null;
       connectionVersion.current++;
       sessionVersion.current++;
       autoAttempted.current = false;
@@ -79,6 +83,8 @@ export function BrowserPhone({ ownerId, onDialerPage, embedded = false, compact 
   }, [ownerId, setBrowserPhone]);
 
   const disconnect = () => {
+    callLog.current?.finish();
+    callLog.current = null;
     generation.current++;
     callRevision.current++;
     registered.current = false;
@@ -168,6 +174,7 @@ export function BrowserPhone({ ownerId, onDialerPage, embedded = false, compact 
           onCallAnswered: () => {
             if (!isCurrent() || !isOnCall(stateRef.current)) return;
             transition("connected");
+            callLog.current?.answered();
             setMuted(phone.isMuted());
             void playAudio();
           },
@@ -181,7 +188,10 @@ export function BrowserPhone({ ownerId, onDialerPage, embedded = false, compact 
             setPlaybackBlocked(false);
             setNotice("Call ended.");
             transition(registered.current ? "ready" : "offline");
-            void queryClient.invalidateQueries({ queryKey: dialerKeys.all });
+            // Let the SIP rejection code or a failed start, which follow this, be recorded first.
+            const endedCall = callLog.current;
+            callLog.current = null;
+            window.setTimeout(() => endedCall?.finish(), 0);
           },
         },
       });
@@ -215,7 +225,7 @@ export function BrowserPhone({ ownerId, onDialerPage, embedded = false, compact 
 
   // The browser invites the customer directly over its registered SIP line.
   // 9ance's click-to-call API would call this same browser first instead.
-  const dial = async (number: string) => {
+  const dial = async (number: string, leadId?: string) => {
     const phone = client.current;
     if (!phone || stateRef.current !== "ready") return;
     const attempt = generation.current, call = ++callRevision.current;
@@ -224,18 +234,22 @@ export function BrowserPhone({ ownerId, onDialerPage, embedded = false, compact 
     setNotice("");
     setMuted(false);
     setPlaybackBlocked(false);
+    const log = callLog.current = trackBrowserCall(number, leadId, () => void queryClient.invalidateQueries({ queryKey: dialerKeys.all }));
     try {
       await phone.call(aor.current.replace(/^(sips?:)[^@]*@/, `$1${number}@`), { earlyMedia: true }, {
         requestDelegate: {
           onProgress: () => { if (isCurrentCall() && stateRef.current === "dialing") transition("ringing"); },
           // SIP.js reports the hangup just before this, so only replace its notice.
           onReject: ({ message }) => {
+            log.finish(message.statusCode);
             console.info("[Dealquix SIP] Outgoing call rejected.", { statusCode: message.statusCode, reason: message.reasonPhrase });
             if (attempt === generation.current && !isOnCall(stateRef.current)) setNotice(rejectionMessage(message.statusCode, message.reasonPhrase));
           },
         },
       });
     } catch (error) {
+      log.finish(undefined, true);
+      if (callLog.current === log) callLog.current = null;
       if (attempt !== generation.current) return;
       if (isCurrentCall()) transition("ready");
       if (!isOnCall(stateRef.current)) setNotice(`Could not start the call. ${error instanceof Error ? error.message : "Try again."}`);
@@ -244,7 +258,7 @@ export function BrowserPhone({ ownerId, onDialerPage, embedded = false, compact 
   const dialRef = useRef(dial);
   useEffect(() => { dialRef.current = dial; });
   useEffect(() => {
-    setDialFromBrowser((number) => void dialRef.current(number));
+    setDialFromBrowser((number, leadId) => void dialRef.current(number, leadId));
     return () => setDialFromBrowser(null);
   }, [setDialFromBrowser]);
 

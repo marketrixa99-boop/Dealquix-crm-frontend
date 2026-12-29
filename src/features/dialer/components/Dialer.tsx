@@ -79,7 +79,7 @@ export const Dialer = ({ compact = false, visible = true }: { compact?: boolean;
     if (!numberIsValid || inFlight.current || (useBrowserPhone && !audioReady) || cooldown > 0 || callIsConnected || audioBusy || call.isSuccess || call.isError) return;
     setNotice("");
     if (useBrowserPhone) {
-      dialFromBrowser?.(number.replace(/\D/g, "").slice(-10));
+      dialFromBrowser?.(number.replace(/\D/g, "").slice(-10), selectedLead?._id);
       return;
     }
     inFlight.current = true;
