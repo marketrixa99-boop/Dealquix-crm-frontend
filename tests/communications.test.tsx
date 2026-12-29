@@ -26,6 +26,7 @@ vi.mock("sip.js", () => ({ Web: { SimpleUser: class {
     if (sip.registerError) throw sip.registerError;
     if (sip.register) this.delegate.onRegistered();
   });
+  call = vi.fn(async (_target: string, _options: any, _invite: any) => { this.session = {}; });
   answer = vi.fn(async () => { this.delegate.onCallAnswered(); });
   hangup = vi.fn(async () => { this.session = undefined; this.delegate.onCallHangup(); });
   decline = vi.fn(async () => { this.session = undefined; this.delegate.onCallHangup(); });
@@ -57,7 +58,7 @@ beforeEach(() => {
   query = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0, staleTime: Infinity }, mutations: { retry: false } } });
   query.setQueryData(["permissions"], { employee: ["call:initiate", "call_log:view"] });
   useAuthStore.setState({ user: { _id: owner, name: "Test agent", email: "test@example.test", role: "employee", branches: [branch], createdAt: "", updatedAt: "" }, accessToken: "test-only" });
-  useCallStore.setState({ browserPhone: null, activeLead: null, outgoingCallPending: false });
+  useCallStore.setState({ browserPhone: null, activeLead: null, dialFromBrowser: null });
   useCommunicationsStore.setState({ panel: null, lastPanel: "dialer" });
   Object.defineProperty(Element.prototype, "scrollIntoView", { configurable: true, value: vi.fn() });
   permissionTrack = { stop: vi.fn() };
@@ -92,6 +93,11 @@ describe("9ance browser call controls", () => {
     expect(permissionTrack.stop).toHaveBeenCalled();
     expect(dialixaApi.verifySipConfiguration).not.toHaveBeenCalled();
     expect(useCallStore.getState().browserPhone).toEqual({ ownerId: owner, ready: true, busy: false });
+  });
+  it("falls back to 9ance's STUN server when the line has no ICE servers", async () => {
+    vi.mocked(dialixaApi.browserPhone).mockResolvedValue({ ...settings, iceServers: [] });
+    mount(); const phone = await ready();
+    expect(phone.options.userAgentOptions.sessionDescriptionHandlerFactoryOptions.peerConnectionConfiguration.iceServers).toEqual([{ urls: "stun:stun.l.google.com:19302" }]);
   });
   it("answers once, mutes and unmutes the microphone, and ends only after SIP confirmation", async () => {
     mount(); const phone = await ready(); await connected(phone);
@@ -196,6 +202,37 @@ describe("9ance browser call controls", () => {
   });
 });
 
+describe("direct browser calls", () => {
+  const dial = () => act(() => useCallStore.getState().dialFromBrowser!("9876543210"));
+  it("cancels a call that is still ringing", async () => {
+    mount(); const phone = await ready(); dial();
+    expect(screen.getByText("Calling customer…")).toBeTruthy();
+    expect(useCallStore.getState().browserPhone?.busy).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "End", exact: true }));
+    await screen.findByText("Call ended.");
+    expect(phone.hangup).toHaveBeenCalledOnce();
+    expect(useCallStore.getState().browserPhone).toEqual({ ownerId: owner, ready: true, busy: false });
+  });
+  it("shows why 9ance rejected the call and allows another", async () => {
+    mount(); const phone = await ready(); dial();
+    act(() => {
+      phone.delegate.onCallHangup();
+      phone.call.mock.calls[0][2].requestDelegate.onReject({ message: { statusCode: 486, reasonPhrase: "Busy Here" } });
+    });
+    expect(screen.getByRole("alert").textContent).toBe("The customer is busy. (SIP 486 Busy Here)");
+    dial();
+    expect(phone.call).toHaveBeenCalledTimes(2);
+  });
+  it("returns to ready when the call cannot start, and never dials twice at once", async () => {
+    mount(); const phone = await ready();
+    phone.call.mockRejectedValueOnce(new Error("no microphone"));
+    await act(async () => { useCallStore.getState().dialFromBrowser!("9876543210"); });
+    expect(screen.getByRole("alert").textContent).toContain("no microphone");
+    dial(); dial();
+    expect(phone.call).toHaveBeenCalledTimes(2);
+  });
+});
+
 describe("combined calls and team chat", () => {
   const workspace = <><TeamChat /><CommunicationsHub /><PhoneWorkspace ownerId={owner} /></>;
   it("keeps one SIP client while calling, answering, muting, chatting, expanding and ending", async () => {
@@ -210,12 +247,14 @@ describe("combined calls and team chat", () => {
     const phone = await ready();
     fireEvent.change(screen.getByLabelText("Customer phone number"), { target: { value: "9876543210" } });
     fireEvent.click(screen.getByRole("button", { name: "Call customer" }));
-    await waitFor(() => expect(dialixaApi.call).toHaveBeenCalledOnce());
-    expect(vi.mocked(dialixaApi.call).mock.calls[0][0]).toEqual({ number: "9876543210", requestId: expect.any(String) });
-    incoming(phone);
+    expect(phone.call).toHaveBeenCalledOnce();
+    expect(phone.call.mock.calls[0][0]).toBe("sip:9876543210@example.test");
+    // The click-to-call API would ring this browser instead of the customer.
+    expect(dialixaApi.call).not.toHaveBeenCalled();
+    act(() => phone.call.mock.calls[0][2].requestDelegate.onProgress({}));
+    expect(screen.getByText("Ringing customer…")).toBeTruthy();
+    act(() => phone.delegate.onCallAnswered());
     await screen.findByRole("button", { name: "Mute", exact: true });
-    expect(phone.answer).toHaveBeenCalledOnce();
-    expect(useCallStore.getState().outgoingCallPending).toBe(false);
     fireEvent.click(screen.getByRole("button", { name: "Mute", exact: true }));
     fireEvent.click(screen.getByRole("button", { name: "Team chat", exact: true }));
     const draft = await screen.findByLabelText("Message to branch");

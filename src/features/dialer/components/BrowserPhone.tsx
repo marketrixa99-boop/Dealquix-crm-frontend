@@ -6,8 +6,21 @@ import { dialixaApi, dialixaError } from "@/services/dialixaApi";
 import { useCallStore } from "@/store/call.store";
 import { dialerKeys } from "../hooks/useCallHistory";
 
-type PhoneState = "offline" | "connecting" | "ready" | "incoming" | "answering" | "connected";
-const isOnCall = (state: PhoneState) => ["incoming", "answering", "connected"].includes(state);
+type PhoneState = "offline" | "connecting" | "ready" | "dialing" | "ringing" | "incoming" | "answering" | "connected";
+const isOnCall = (state: PhoneState) => ["dialing", "ringing", "incoming", "answering", "connected"].includes(state);
+// 9ance's documented STUN server. Stored SIP lines may come without one, and
+// without a public address 9ance may have no way to send audio to the browser.
+const DEFAULT_ICE_SERVERS: RTCIceServer[] = [{ urls: "stun:stun.l.google.com:19302" }];
+function rejectionMessage(code: number | undefined, reason: string | undefined) {
+  const detail = `(SIP ${code ?? "unknown"}${reason ? ` ${reason}` : ""})`;
+  if (code === 487) return "Call ended.";
+  if (code === 486 || code === 600) return `The customer is busy. ${detail}`;
+  if (code === 408 || code === 480) return `The customer did not answer or is unreachable. ${detail}`;
+  if (code === 603) return `The customer declined the call. ${detail}`;
+  if (code === 404 || code === 484) return `9ance could not route this number. ${detail}`;
+  if (code === 401 || code === 403 || code === 407) return `9ance did not allow this line to call out. ${detail}`;
+  return `9ance could not place the call. ${detail}`;
+}
 function releasePhone(phone: Web.SimpleUser | null) {
   if (!phone) return;
   // Release microphone tracks immediately, even when the transport is already lost.
@@ -33,7 +46,8 @@ export function BrowserPhone({ ownerId, onDialerPage, embedded = false, compact 
   const autoAttempted = useRef(false);
   const queryClient = useQueryClient();
   const setBrowserPhone = useCallStore((s) => s.setBrowserPhone);
-  const setOutgoingCallPending = useCallStore((s) => s.setOutgoingCallPending);
+  const setDialFromBrowser = useCallStore((s) => s.setDialFromBrowser);
+  const aor = useRef("");
   const onCall = isOnCall(state);
   const canAnswer = () => stateRef.current === "incoming" && !endingRef.current;
 
@@ -110,6 +124,7 @@ export function BrowserPhone({ ownerId, onDialerPage, embedded = false, compact 
       stage = "fetch_config";
       const [{ Web }, settings] = await Promise.all([import("sip.js"), dialixaApi.browserPhone()]);
       stage = "websocket";
+      aor.current = settings.aor;
       if (!isCurrent() || !audio.current) return;
       const phone = new Web.SimpleUser(settings.websocket, {
         aor: settings.aor,
@@ -118,7 +133,7 @@ export function BrowserPhone({ ownerId, onDialerPage, embedded = false, compact 
           authorizationPassword: settings.password,
           logBuiltinEnabled: false,
           logConfiguration: false,
-          sessionDescriptionHandlerFactoryOptions: { peerConnectionConfiguration: { iceServers: settings.iceServers || [] } },
+          sessionDescriptionHandlerFactoryOptions: { peerConnectionConfiguration: { iceServers: settings.iceServers?.length ? settings.iceServers : DEFAULT_ICE_SERVERS } },
         },
         media: { constraints: { audio: true, video: false }, remote: { audio: audio.current } },
         delegate: {
@@ -145,28 +160,13 @@ export function BrowserPhone({ ownerId, onDialerPage, embedded = false, compact 
           onCallReceived: () => {
             if (!isCurrent()) return;
             callRevision.current++;
-            const call = callRevision.current;
             setNotice("");
             setMuted(false);
             setPlaybackBlocked(false);
-            if (useCallStore.getState().outgoingCallPending) {
-              console.info("[Dealquix SIP] Auto-answering agent leg for CRM-initiated outgoing call.");
-              transition("answering");
-              void phone.answer().catch((error) => {
-                if (!isCurrent() || call !== callRevision.current || stateRef.current !== "answering" || endingRef.current) return;
-                setOutgoingCallPending(false);
-                const detail = error instanceof Error ? error.message : String(error);
-                console.error("[Dealquix SIP] Automatic outgoing-leg answer failed:", detail);
-                transition("incoming");
-                setNotice(`Automatic connection failed: ${detail}. You can answer manually.`);
-              });
-              return;
-            }
             transition("incoming");
           },
           onCallAnswered: () => {
             if (!isCurrent() || !isOnCall(stateRef.current)) return;
-            setOutgoingCallPending(false);
             transition("connected");
             setMuted(phone.isMuted());
             void playAudio();
@@ -178,13 +178,10 @@ export function BrowserPhone({ ownerId, onDialerPage, embedded = false, compact 
             window.clearTimeout(endTimer.current);
             setEnding(false);
             setMuted(false);
-            setOutgoingCallPending(false);
             setPlaybackBlocked(false);
             setNotice("Call ended.");
             transition(registered.current ? "ready" : "offline");
             void queryClient.invalidateQueries({ queryKey: dialerKeys.all });
-            // Synchronize the final record even if the user is currently in chat.
-            void queryClient.fetchQuery({ queryKey: [...dialerKeys.all, "current-call", ownerId], queryFn: dialixaApi.liveCall, staleTime: 0 }).catch(() => {});
           },
         },
       });
@@ -215,6 +212,41 @@ export function BrowserPhone({ ownerId, onDialerPage, embedded = false, compact 
     // Open once; retries are explicit so a failure never loops microphone prompts.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [onDialerPage, ownerId]);
+
+  // The browser invites the customer directly over its registered SIP line.
+  // 9ance's click-to-call API would call this same browser first instead.
+  const dial = async (number: string) => {
+    const phone = client.current;
+    if (!phone || stateRef.current !== "ready") return;
+    const attempt = generation.current, call = ++callRevision.current;
+    const isCurrentCall = () => attempt === generation.current && call === callRevision.current;
+    transition("dialing");
+    setNotice("");
+    setMuted(false);
+    setPlaybackBlocked(false);
+    try {
+      await phone.call(aor.current.replace(/^(sips?:)[^@]*@/, `$1${number}@`), { earlyMedia: true }, {
+        requestDelegate: {
+          onProgress: () => { if (isCurrentCall() && stateRef.current === "dialing") transition("ringing"); },
+          // SIP.js reports the hangup just before this, so only replace its notice.
+          onReject: ({ message }) => {
+            console.info("[Dealquix SIP] Outgoing call rejected.", { statusCode: message.statusCode, reason: message.reasonPhrase });
+            if (attempt === generation.current && !isOnCall(stateRef.current)) setNotice(rejectionMessage(message.statusCode, message.reasonPhrase));
+          },
+        },
+      });
+    } catch (error) {
+      if (attempt !== generation.current) return;
+      if (isCurrentCall()) transition("ready");
+      if (!isOnCall(stateRef.current)) setNotice(`Could not start the call. ${error instanceof Error ? error.message : "Try again."}`);
+    }
+  };
+  const dialRef = useRef(dial);
+  useEffect(() => { dialRef.current = dial; });
+  useEffect(() => {
+    setDialFromBrowser((number) => void dialRef.current(number));
+    return () => setDialFromBrowser(null);
+  }, [setDialFromBrowser]);
 
   const answer = async () => {
     const phone = client.current;
@@ -272,7 +304,7 @@ export function BrowserPhone({ ownerId, onDialerPage, embedded = false, compact 
   return <section aria-label="In-app audio" className={compact ? "border-b border-outline-variant/20 bg-surface px-5 py-3" : `space-y-3 rounded-xl border border-outline-variant/30 bg-surface-container-lowest p-4 ${embedded || onDialerPage ? "" : onCall ? "fixed inset-x-4 bottom-24 z-[70] mx-auto max-w-md shadow-xl" : "hidden"}`}>
     <audio ref={audio} autoPlay aria-label="Remote call audio" />
     <div className="flex flex-wrap items-center justify-between gap-2">
-      <p role="status" className="flex items-center gap-2 text-xs font-medium text-on-surface-variant">{state === "connecting" || state === "answering" ? <Loader2 size={15} className="motion-safe:animate-spin" /> : <Headphones size={15} className={onCall || state === "ready" ? "text-primary" : ""} />}{state === "offline" ? "Browser audio offline" : state === "connecting" ? "Connecting audio…" : state === "incoming" ? "Incoming call" : state === "answering" ? "Answering call…" : state === "connected" ? "Audio connected" : "Browser audio ready"}</p>
+      <p role="status" className="flex items-center gap-2 text-xs font-medium text-on-surface-variant">{["connecting", "dialing", "ringing", "answering"].includes(state) ? <Loader2 size={15} className="motion-safe:animate-spin" /> : <Headphones size={15} className={onCall || state === "ready" ? "text-primary" : ""} />}{state === "offline" ? "Browser audio offline" : state === "connecting" ? "Connecting audio…" : state === "dialing" ? "Calling customer…" : state === "ringing" ? "Ringing customer…" : state === "incoming" ? "Incoming call" : state === "answering" ? "Answering call…" : state === "connected" ? "Audio connected" : "Browser audio ready"}</p>
       <div className="flex items-center gap-2">
         {state === "offline" && <button type="button" onClick={() => void connect()} className={`${control} bg-primary/8 text-primary hover:bg-primary/15`}>Connect audio</button>}
         {state === "incoming" && <button type="button" onClick={() => void answer()} className={`${control} bg-primary text-on-primary`}><Phone size={14} />Answer</button>}

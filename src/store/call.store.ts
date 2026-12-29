@@ -12,8 +12,9 @@ interface CallStoreState {
     browserPhone: { ownerId: string; ready: boolean; busy: boolean } | null;
     setBrowserPhone: (phone: CallStoreState["browserPhone"]) => void;
     activeLead: Lead | null;
-    outgoingCallPending: boolean;
-    setOutgoingCallPending: (pending: boolean) => void;
+    /** Dials a customer from the registered browser line; null when there is no line. */
+    dialFromBrowser: ((number: string) => void) | null;
+    setDialFromBrowser: (dial: CallStoreState["dialFromBrowser"]) => void;
 
     setCallState: (state: CallState) => void;
     setDurationSec: (updater: number | ((prev: number) => number)) => void;
@@ -32,8 +33,8 @@ export const useCallStore = create<CallStoreState>((set) => ({
     browserPhone: null,
     setBrowserPhone: (browserPhone) => set({ browserPhone }),
     activeLead: null,
-    outgoingCallPending: false,
-    setOutgoingCallPending: (outgoingCallPending) => set({ outgoingCallPending }),
+    dialFromBrowser: null,
+    setDialFromBrowser: (dialFromBrowser) => set({ dialFromBrowser }),
 
     setCallState: (callState) => set({ callState }),
     setDurationSec: (updater) =>
@@ -50,6 +51,5 @@ export const useCallStore = create<CallStoreState>((set) => ({
             durationSec: 0,
             toNumber: "",
             callRef: null,
-            outgoingCallPending: false,
         }),
 }));

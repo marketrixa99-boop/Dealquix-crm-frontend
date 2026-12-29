@@ -20,7 +20,7 @@ export const Dialer = ({ compact = false, visible = true }: { compact?: boolean;
   const directLead = useLead(leadId || undefined);
   const activeLead = useCallStore((s) => s.activeLead);
   const setActiveLead = useCallStore((s) => s.setActiveLead);
-  const setOutgoingCallPending = useCallStore((s) => s.setOutgoingCallPending);
+  const dialFromBrowser = useCallStore((s) => s.dialFromBrowser);
   const selectedLead = leadId ? directLead.data : activeLead;
   const canManage = user?.role === "head" || user?.role === "admin";
   const queryClient = useQueryClient();
@@ -33,7 +33,8 @@ export const Dialer = ({ compact = false, visible = true }: { compact?: boolean;
   const liveCall = useQuery({
     queryKey: [...dialerKeys.all, "current-call", user?._id],
     queryFn: dialixaApi.liveCall,
-    enabled: (query) => isNineance && !!session.data?.canCall && (visible || audioBusy || !!query.state.data && !isFinishedCall(query.state.data.status)),
+    // Browser calls report their own status over SIP.
+    enabled: (query) => isNineance && !session.data?.browserPhone && !!session.data?.canCall && (visible || audioBusy || !!query.state.data && !isFinishedCall(query.state.data.status)),
     retry: false,
     refetchInterval: (query) => query.state.data && isFinishedCall(query.state.data.status) ? false : 4500,
   });
@@ -76,16 +77,17 @@ export const Dialer = ({ compact = false, visible = true }: { compact?: boolean;
       return;
     }
     if (!numberIsValid || inFlight.current || (useBrowserPhone && !audioReady) || cooldown > 0 || callIsConnected || audioBusy || call.isSuccess || call.isError) return;
-    inFlight.current = true;
-    setOutgoingCallPending(true);
-    window.setTimeout(() => setOutgoingCallPending(false), 45000);
     setNotice("");
+    if (useBrowserPhone) {
+      dialFromBrowser?.(number.replace(/\D/g, "").slice(-10));
+      return;
+    }
+    inFlight.current = true;
     try {
       const response = await call.mutateAsync({ requestId: requestId.current, ...(selectedLead ? { leadId: selectedLead._id } : { number }) });
       setCooldown(response.cooldownSeconds);
       await queryClient.invalidateQueries({ queryKey: dialerKeys.all });
     } catch {
-      setOutgoingCallPending(false);
       // Retain the request ID on all failures; never auto-retry an ambiguous call.
       await queryClient.invalidateQueries({ queryKey: dialerKeys.all });
     } finally { inFlight.current = false; }
@@ -146,7 +148,7 @@ export const Dialer = ({ compact = false, visible = true }: { compact?: boolean;
             </div>}
           </div>
           <div className="sticky bottom-0 z-10 space-y-3 border-t border-outline-variant/20 bg-surface-container-lowest px-5 pb-4 pt-4 sm:px-6">
-            {call.isSuccess && !activeCall && <p role="status" className="flex gap-2 rounded-lg bg-emerald-50 p-3 text-xs leading-5 text-emerald-800"><CheckCircle2 size={16} className="mt-0.5 shrink-0" />{useBrowserPhone ? "Outgoing call requested. Dealquix will connect your browser line automatically." : call.data.message}</p>}
+            {call.isSuccess && !activeCall && <p role="status" className="flex gap-2 rounded-lg bg-emerald-50 p-3 text-xs leading-5 text-emerald-800"><CheckCircle2 size={16} className="mt-0.5 shrink-0" />{call.data.message}</p>}
             {call.isError && <p role="alert" className="rounded-lg bg-error-container/40 p-3 text-xs leading-5 text-error">{dialixaError(call.error)}</p>}
             {notice && <p role="alert" className="text-xs text-error">{notice}</p>}
             {(call.isSuccess || call.isError) ? <button type="button" disabled={cooldown > 0 || call.isPending || callIsConnected || audioBusy} onClick={startNewRequest} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-on-primary disabled:cursor-not-allowed disabled:opacity-50">{cooldown > 0 ? `New call in ${cooldown}s` : call.isError ? "Checked my line · start a new request" : "Start a new call"}</button> : <button type="button" onClick={() => void handleCall()} disabled={callDisabled} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-on-primary transition-colors hover:bg-primary-container focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:bg-surface-container disabled:text-outline">{call.isPending ? <Loader2 size={18} className="motion-safe:animate-spin" /> : <Phone size={18} />}{call.isPending ? "Requesting call…" : "Call customer"}</button>}

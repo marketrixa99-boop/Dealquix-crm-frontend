@@ -138,6 +138,14 @@ const LeadListPage = () => {
           toast.error("End the current call before placing another.");
           return;
         }
+        const number = lead.phone.replace(/\D/g, "").slice(-10);
+        if (!/^[1-9]\d{9}$/.test(number)) {
+          toast.error("This lead does not have a valid 10-digit phone number.");
+          return;
+        }
+        useCallStore.getState().dialFromBrowser?.(number);
+        navigate(`/dialer?leadId=${encodeURIComponent(lead._id)}`);
+        return;
       }
       const result = await dialixaApi.call({
         leadId: lead._id,
