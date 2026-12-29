@@ -25,6 +25,10 @@ export interface DialixaCallResult {
   accepted: boolean; status: "requested"; number: string;
   message: string; cooldownSeconds: number;
 }
+export interface BrowserCallReport {
+  status: "started" | "answered" | "ended" | "missed" | "rejected" | "failed";
+  number: string; leadId?: string; talkSeconds?: number; sipCode?: number;
+}
 export interface LiveDialerCall {
   id: string;
   leadId?: string;
@@ -68,6 +72,9 @@ export const dialixaApi = {
       username: string; password: string; aor: string; websocket: string; iceServers?: RTCIceServer[]; source?: "provider" | "stored";
     }>>("/dialer/employee-browser-phone", input, { timeout: 30000 })).data.data,
   liveCall: async () => (await apiClient.get<ApiEnvelope<LiveDialerCall | null>>("/dialer/live-call", { timeout: 9000 })).data.data,
+  saveBrowserCall: async (requestId: string, input: BrowserCallReport) => {
+    await apiClient.put(`/dialer/browser-calls/${requestId}`, input, { timeout: 15000 });
+  },
   call: async (input: { requestId: string; leadId?: string; number?: string }) =>
     (await apiClient.post<ApiEnvelope<DialixaCallResult>>("/dialer/click-to-call", input, { timeout: 25000 })).data.data,
 };

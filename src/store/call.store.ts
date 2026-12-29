@@ -13,7 +13,7 @@ interface CallStoreState {
     setBrowserPhone: (phone: CallStoreState["browserPhone"]) => void;
     activeLead: Lead | null;
     /** Dials a customer from the registered browser line; null when there is no line. */
-    dialFromBrowser: ((number: string) => void) | null;
+    dialFromBrowser: ((number: string, leadId?: string) => void) | null;
     setDialFromBrowser: (dial: CallStoreState["dialFromBrowser"]) => void;
 
     setCallState: (state: CallState) => void;
